@@ -1018,17 +1018,28 @@ def render_analysis_results(
     hedef_katman: str = "",
     layer_hints: list[str] | None = None,
 ) -> dict[str, float]:
-    """Referans düzen: sol önizleme, sağ Aks uzunluğu / Toplam alan ve Excel indirme."""
+    """Referans düzen: sol önizleme, sağ Aks uzunluğu / Toplam alan ve Excel indirme.
+
+    Eşleşen geometri bulunamadığında (``total_length <= 0``) yalnızca uyarı ve
+    ücretsiz önizleme gösterilir; sıfır değerli metrik/indirme üretilmez. Kredi
+    düşme kararı çağıran tarafa aittir (bkz. DUVAR sekmesi buton akışı).
+    """
     if total_length <= 0.0:
         st.warning(
-            f"**{hedef_katman or 'DUVAR'}** ile eşleşen çizgi / yay / spline bulunamadı. "
-            "Kenar çubuğundaki **Duvar Katmanı** değerini dosyanızdaki katman adıyla aynı (veya içeren) olacak şekilde güncelleyin."
+            f"**{hedef_katman or 'DUVAR'}** ile eşleşen çizgi / yay / spline bulunamadı; "
+            "analiz hakkınız **düşülmedi**. Kenar çubuğundaki **Duvar Katmanı** değerini "
+            "dosyanızdaki katman adıyla aynı (veya onu içeren) olacak şekilde güncelleyip tekrar deneyin."
         )
         if layer_hints:
             tail = ", ".join(layer_hints[:40])
             if len(layer_hints) > 40:
                 tail += " …"
             st.caption(f"Dosyada görülen katman örnekleri: {tail}")
+        col_left, _ = st.columns([2, 1])
+        with col_left:
+            st.pyplot(fig, clear_figure=False)
+        return {"aks_uzunluk_m": 0.0, "toplam_alan_m2": 0.0}
+
     excel_data, aks_uzunluk, toplam_alan = excel_rows_duvar(
         total_length, birim, kat_yuksekligi
     )
@@ -1049,38 +1060,67 @@ def render_analysis_results(
     return {"aks_uzunluk_m": float(aks_uzunluk), "toplam_alan_m2": float(toplam_alan)}
 
 
-def run_dxf_analysis(
+class DxfAnalizHatasi(Exception):
+    """Kullanıcıya doğrudan gösterilebilecek, anlaşılır DXF analiz hatası."""
+
+
+def dogrula_yuklenen_dosya(dosya_adi: str, veri: bytes) -> None:
+    """Analize başlamadan önce yüklenen dosyayı doğrular (kredi düşülmeden).
+
+    Geçersiz durumda kullanıcıya gösterilebilecek ``DxfAnalizHatasi`` fırlatır.
+    """
+    if not veri:
+        raise DxfAnalizHatasi(
+            "Yüklenen dosya boş görünüyor. Lütfen geçerli bir **.dxf** dosyası seçin."
+        )
+    ad = (dosya_adi or "").strip().lower()
+    if ad.endswith(".dwg"):
+        raise DxfAnalizHatasi(
+            "**DWG** dosyaları doğrudan desteklenmez. CAD programınızdan çizimi "
+            "**DXF** olarak dışa aktarıp yükleyin."
+        )
+    # Uzantı boş olabilir (bazı iOS/Safari yüklemeleri); yalnızca bilinen yanlış
+    # uzantıları reddet, .dxf veya uzantısızları içerik kontrolüne bırak.
+    if "." in ad and not ad.endswith(".dxf"):
+        raise DxfAnalizHatasi(
+            "Yalnızca **.dxf** uzantılı dosyalar desteklenir. Lütfen bir DXF dosyası yükleyin."
+        )
+
+
+def compute_dxf_metrics(
     uploaded_bytes: bytes,
     katman_secimi: str,
-    birim: str,
-    kat_yuksekligi: float,
-) -> dict[str, float] | None:
-    """Geçici dosya → DXF okuma → duvar metrajı (1 bilet çağıran tarafta düşülür)."""
+) -> tuple:
+    """DXF'i okuyup önizleme figürü + toplam duvar uzunluğunu hesaplar.
+
+    Yalnızca hesaplama yapar: kredi düşmez ve UI çizmez. Böylece çağıran taraf
+    başarı/eşleşme durumuna göre kredi düşme kararını verebilir.
+
+    Dönüş: ``(fig, total_length, hedef_katman, layer_hints)``.
+    Hata durumunda ``DxfAnalizHatasi`` fırlatır.
+    """
     for _name in ("ezdxf", "ezdxf.xref", "ezdxf.options"):
         logging.getLogger(_name).setLevel(logging.ERROR)
     with tempfile.NamedTemporaryFile(delete=False, suffix=".dxf") as tmp:
         tmp.write(uploaded_bytes)
         tmp_path = tmp.name
-    fig = None
     try:
         plt.close("all")
-        doc = ezdxf.readfile(tmp_path)
+        try:
+            doc = ezdxf.readfile(tmp_path)
+        except ezdxf.DXFStructureError as e:
+            raise DxfAnalizHatasi(
+                "DXF dosyası okunamadı; dosya bozuk ya da geçerli bir DXF değil. "
+                "Dosyayı CAD programınızdan yeniden **DXF** olarak kaydedip tekrar deneyin."
+            ) from e
+        except (IOError, OSError) as e:
+            raise DxfAnalizHatasi(
+                "DXF dosyası açılamadı. Dosyanın zarar görmediğinden emin olup tekrar deneyin."
+            ) from e
         msp = doc.modelspace()
         hedef_katman = (katman_secimi.strip().upper() or "DUVAR")
         fig, _ax, total_length, layer_hints = dxf_figure_from_modelspace(msp, hedef_katman)
-        return render_analysis_results(
-            fig,
-            total_length,
-            birim,
-            kat_yuksekligi,
-            hedef_katman,
-            layer_hints,
-        )
-    except Exception as e:
-        st.error(f"DXF işlenirken hata: {e}")
-        if fig is not None:
-            plt.close(fig)
-        return None
+        return fig, total_length, hedef_katman, layer_hints
     finally:
         if os.path.isfile(tmp_path):
             try:
@@ -1364,22 +1404,38 @@ with st.container(key="metraj_root_tabs"):
 
         if uploaded:
             if st.button("📥 Analizi Başlat (1 Bilet)", type="primary"):
-                if IOS_APP_MODE or use_credit(st.session_state.user_email):
-                    try:
-                        with st.spinner("DXF işleniyor; büyük dosyalarda birkaç dakika sürebilir…"):
-                            metrics = run_dxf_analysis(
-                                uploaded.getvalue(),
-                                katman_secimi,
-                                birim,
-                                kat_yuksekligi,
-                            )
-                            if metrics:
-                                st.session_state["dxf_last_metrics"] = metrics
-                        _invalidate_sidebar_user_cache()
-                    except Exception as e:
-                        st.error(f"Hata: {str(e)}")
+                fig = None
+                try:
+                    dogrula_yuklenen_dosya(getattr(uploaded, "name", ""), uploaded.getvalue())
+                    with st.spinner("DXF işleniyor; büyük dosyalarda birkaç dakika sürebilir…"):
+                        fig, total_length, hedef_katman, layer_hints = compute_dxf_metrics(
+                            uploaded.getvalue(),
+                            katman_secimi,
+                        )
+                except DxfAnalizHatasi as e:
+                    # Bilinen/anlaşılır hata: kredi düşme.
+                    st.error(str(e))
+                except Exception as e:  # noqa: BLE001 - beklenmeyen hata; kredi düşme.
+                    logging.exception("DXF analizinde beklenmeyen hata")
+                    st.error(f"DXF işlenirken beklenmeyen bir hata oluştu: {e}")
                 else:
-                    st.error("Yetersiz analiz hakkı!")
+                    try:
+                        if total_length <= 0.0:
+                            # Eşleşen geometri yok: ücretsiz önizleme göster, kredi düşme.
+                            render_analysis_results(
+                                fig, total_length, birim, kat_yuksekligi, hedef_katman, layer_hints
+                            )
+                        elif IOS_APP_MODE or use_credit(st.session_state.user_email):
+                            metrics = render_analysis_results(
+                                fig, total_length, birim, kat_yuksekligi, hedef_katman, layer_hints
+                            )
+                            st.session_state["dxf_last_metrics"] = metrics
+                            _invalidate_sidebar_user_cache()
+                        else:
+                            st.error("Yetersiz analiz hakkı!")
+                    finally:
+                        if fig is not None:
+                            plt.close(fig)
         else:
             st.info(
                 f"Hoş geldiniz **{st.session_state.user_email}**. Analiz için kenar çubuğundan DXF yükleyin. "
