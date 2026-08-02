@@ -58,87 +58,39 @@ THEME = {
     "plot_line_accent": "#0f766e",
 }
 
-# --- PDF'den alınan iş kalemleri (İnşaat İş Kalemleri) ---
-IS_KALEMLERI: tuple[str, ...] = (
-    "Kazı",
-    "Jet Grout",
-    "Zemin Sıkıştırma",
-    "Grobeton",
-    "Temel Yalıtımı",
-    "Temel Betonu",
-    "Su Basman Perde",
-    "Perde Yalıtımı",
-    "Su Basman Dolgu",
-    "Su Basman üstü Blokaj",
-    "Kolon - Kiriş - Tabliye",
-    "Baca Örülmesi",
-    "Çatı Konstrüksiyon",
-    "Çatı Su Yalıtım",
-    "Çatı Isı Yalıtım",
-    "Çatı Kaplama Kiremit",
-    "Baca Şapkası",
-    "Bims Blok Duvar",
-    "PPRC Borulama duvar",
-    "Islak Hacim Kaba Sıva",
-    "Islak Hacim Tavan Sıva",
-    "Tavan Karışık Alçı",
-    "Tavan Saten Alçı",
-    "Duvar Karışık Alçı Sıva",
-    "Duvar Saten Alçı Sıva",
-    "PPRC Borulama döşeme",
-    "Şap",
-    "Sürme Su Yalıtımı",
-    "Seramik Kaplama Duvar (Banyo - WC)",
-    "Seramik Kaplama Duvar (Mutfak)",
-    "Seramik Kaplama Döşeme (Banyo - WC)",
-    "Seramik Kaplama Döşeme (Mutfak)",
-    "Tavan Astar - Boya",
-    "Tavan Son Kat Boya",
-    "İç Cephe Astar - Boya",
-    "İç Cephe Son Kat Boya",
-    "Laminat Parke",
-    "Kör Kasa",
-    "Denizlik",
-    "Kapı",
-    "Pencere",
-    "PVC Pencere ve Isıcam",
-    "Ahşap Kapı",
-    "Demir Depo Kapı",
-    "Çelik Giriş Kapı",
-    "Çelik Kapı Eşik Mermer",
-    "Lavabo Vitrifiye",
-    "Banyo Vitrifiye",
-    "Mutfak Tezgahı",
-    "Mutfak Dolabı",
-    "Kaba Sıva",
-    "Taşyünü Isı Yalıtımı",
-    "Yalıtım Üzeri Sıva",
-    "Pencere Söve",
-    "Dekoratif Sıva",
-    "Tretuvar Betonu",
-    "Andezit kaplama Bina Eteği",
-    "Andezit kaplama döşeme - basamak",
-    "Dış Cephe Astar - Boya",
-    "Dış Cephe Son Kat Boya",
-    "Merdiven Korkuluğu",
-)
+# --- Yapı İşleri İnşaat iş kalemleri ---
+# Kaynak: Çevre, Şehircilik ve İklim Değişikliği Bakanlığı (Bayındırlık),
+# 2025 Eylül ayı güncel İnşaat Birim Fiyat Listesi. Poz numaraları, tanımlar,
+# birimler ve birim fiyatlar (₺, KDV hariç) resmî listeden birebir alınmıştır.
+# Fiyatlar dönemsel olarak güncellenir; güncel liste için yfk.csb.gov.tr.
+BAYINDIRLIK_FIYAT_KAYNAGI = "ÇŞB (Bayındırlık) 2025 Eylül – İnşaat Birim Fiyat Listesi"
 
-IS_KALEMI_CARPAN: dict[str, float] = {
-    "Kazı": 0.35,
-    "Jet Grout": 0.18,
-    "Grobeton": 0.08,
-    "Temel Betonu": 0.25,
-    "Su Basman Perde": 0.20,
-    "Su Basman Dolgu": 0.22,
-    "Su Basman üstü Blokaj": 0.10,
-    "Kolon - Kiriş - Tabliye": 0.16,
-    "Baca Örülmesi": 0.04,
-    "Tretuvar Betonu": 0.12,
-    "Şap": 0.05,
-    "Merdiven Korkuluğu": 0.60,
-    "Kapı": 0.10,
-    "Pencere": 0.12,
-}
+BAYINDIRLIK_POZLARI: tuple[dict, ...] = (
+    {"poz": "15.120.1101", "tanim": "Makine ile her derinlik ve her genişlikte yumuşak ve sert toprak kazılması (Derin kazı)", "birim": "m³", "birim_fiyat": 64.01},
+    {"poz": "15.150.1001", "tanim": "Beton santralinde üretilen C 8/10 basınç dayanım sınıfında gri renkte normal hazır beton dökülmesi (beton nakli dahil) — grobeton", "birim": "m³", "birim_fiyat": 2811.70},
+    {"poz": "15.150.1004", "tanim": "Beton santralinde üretilen C 20/25 basınç dayanım sınıfında gri renkte normal hazır beton dökülmesi (beton nakli dahil)", "birim": "m³", "birim_fiyat": 3236.64},
+    {"poz": "15.150.1005", "tanim": "Beton santralinde üretilen C 25/30 basınç dayanım sınıfında gri renkte normal hazır beton dökülmesi (beton nakli dahil)", "birim": "m³", "birim_fiyat": 3369.45},
+    {"poz": "15.150.1006", "tanim": "Beton santralinde üretilen C 30/37 basınç dayanım sınıfında gri renkte normal hazır beton dökülmesi (beton nakli dahil)", "birim": "m³", "birim_fiyat": 3502.26},
+    {"poz": "15.160.1003", "tanim": "Ø 8 - Ø 12 mm nervürlü beton çelik çubuğu; kesilmesi, bükülmesi ve yerine konulması", "birim": "Ton", "birim_fiyat": 44286.24},
+    {"poz": "15.160.1004", "tanim": "Ø 14 - Ø 28 mm nervürlü beton çelik çubuğu; kesilmesi, bükülmesi ve yerine konulması", "birim": "Ton", "birim_fiyat": 42626.98},
+    {"poz": "15.180.1003", "tanim": "Plywood ile düz yüzeyli betonarme kalıbı yapılması", "birim": "m²", "birim_fiyat": 957.59},
+    {"poz": "15.220.1123", "tanim": "175 mm kalınlığında düşey delikli tuğla (240 x 175 x 235 mm) ile duvar yapılması (W Sınıfı 600-800 kg/m³)", "birim": "m²", "birim_fiyat": 1026.88},
+    {"poz": "15.230.1005", "tanim": "17,5 cm kalınlığındaki taşıyıcı olmayan bimsbeton duvar blokları ile duvar yapılması (bimsbeton tutkalı ile)", "birim": "m²", "birim_fiyat": 653.45},
+    {"poz": "15.230.1006", "tanim": "19 cm kalınlığındaki taşıyıcı olmayan bimsbeton duvar blokları ile duvar yapılması (bimsbeton tutkalı ile)", "birim": "m²", "birim_fiyat": 687.34},
+    {"poz": "15.275.1116", "tanim": "250 kg çimento dozlu harç ile kaba sıva yapılması", "birim": "m²", "birim_fiyat": 413.69},
+    {"poz": "15.280.1013", "tanim": "Makina alçısı ile duvarlara 20 mm kalınlığında tek kat alçı sıva yapılması (beton, tuğla vb. yüzeylere)", "birim": "m²", "birim_fiyat": 470.39},
+    {"poz": "15.280.1012", "tanim": "Makina alçısı ile tavanlara 15 mm kalınlığında tek kat alçı sıva yapılması", "birim": "m²", "birim_fiyat": 436.43},
+    {"poz": "15.280.1011", "tanim": "Saten alçı kaplaması yapılması (ortalama 1 mm kalınlık)", "birim": "m²", "birim_fiyat": 129.91},
+    {"poz": "15.250.1111", "tanim": "2,5 cm kalınlığında 400 kg çimento dozlu şap yapılması", "birim": "m²", "birim_fiyat": 420.68},
+    {"poz": "15.200.1001", "tanim": "Bodrum perdelerinde su yalıtımı ve ısı yalıtımı üzerine HDPE esaslı drenaj ve koruma levhası temini ve döşenmesi (150≤basınç<200 kN/m²)", "birim": "m²", "birim_fiyat": 102.68},
+    {"poz": "15.341.1003", "tanim": "8 cm kalınlıkta EPS levhalar ile dış duvarlarda dıştan ısı yalıtımı ve üzerine ısı yalıtım sıvası yapılması (Mantolama)", "birim": "m²", "birim_fiyat": 977.73},
+    {"poz": "15.341.3003", "tanim": "8 cm kalınlıkta taşyünü levhalar ile dış duvarlarda dıştan ısı yalıtımı ve üzerine ısı yalıtım sıvası yapılması (Mantolama)", "birim": "m²", "birim_fiyat": 1219.94},
+    {"poz": "15.375.1003", "tanim": "(40 x 40 cm) I. kalite beyaz seramik yer karoları ile 3 mm derz aralıklı döşeme kaplaması yapılması (karo yapıştırıcısı ile)", "birim": "m²", "birim_fiyat": 626.60},
+    {"poz": "15.380.1005", "tanim": "(25 x 33 cm) veya (25 x 40 cm) I. kalite beyaz seramik duvar karoları ile 3 mm derz aralıklı duvar kaplaması yapılması (karo yapıştırıcısı ile)", "birim": "m²", "birim_fiyat": 644.90},
+    {"poz": "15.385.1008", "tanim": "(60 x 60 cm) I. kalite beyaz sırlı porselen karo ile 3 mm derz aralıklı döşeme kaplaması yapılması (karo yapıştırıcısı ile)", "birim": "m²", "birim_fiyat": 820.21},
+    {"poz": "15.540.1517", "tanim": "Yeni sıva yüzeylere macun ve astar uygulanarak iki kat su bazlı silikonlu mat iç cephe boyası yapılması (iç cephe)", "birim": "m²", "birim_fiyat": 348.18},
+    {"poz": "15.540.1601", "tanim": "Brüt beton, sıvalı veya eski boyalı yüzeylere astar uygulanarak akrilik kopolimer emülsiyon esaslı dış cephe boyası yapılması (dış cephe)", "birim": "m²", "birim_fiyat": 336.00},
+)
 
 
 def _css_vars_block() -> str:
@@ -877,134 +829,107 @@ def build_excel_bytes(excel_data: list) -> bytes:
     return buffer.getvalue()
 
 
-def _normalize_tr(text: str) -> str:
-    return (
-        text.lower()
-        .replace("ı", "i")
-        .replace("ş", "s")
-        .replace("ğ", "g")
-        .replace("ü", "u")
-        .replace("ö", "o")
-        .replace("ç", "c")
+def _format_tl(x: float) -> str:
+    """Sayıyı Türkçe para biçiminde döndürür: 1.234.567,89"""
+    try:
+        s = f"{float(x):,.2f}"
+    except (TypeError, ValueError):
+        return "0,00"
+    return s.replace(",", "\u00a0").replace(".", ",").replace("\u00a0", ".")
+
+
+# İş Kalemleri tablosunun sütun adları (tek yerde tanımlı).
+POZ_COL_POZ = "Poz No"
+POZ_COL_TANIM = "İş Kalemi (Tanım)"
+POZ_COL_BIRIM = "Birim"
+POZ_COL_FIYAT = "Birim Fiyat (₺)"
+POZ_COL_MIKTAR = "Miktar"
+POZ_COL_TUTAR = "Tutar (₺)"
+
+
+def _bos_poz_tablosu() -> pd.DataFrame:
+    """Bayındırlık pozlarından, miktarı 0 olan başlangıç metraj tablosu."""
+    return pd.DataFrame(
+        [
+            {
+                POZ_COL_POZ: p["poz"],
+                POZ_COL_TANIM: p["tanim"],
+                POZ_COL_BIRIM: p["birim"],
+                POZ_COL_FIYAT: float(p["birim_fiyat"]),
+                POZ_COL_MIKTAR: 0.0,
+                POZ_COL_TUTAR: 0.0,
+            }
+            for p in BAYINDIRLIK_POZLARI
+        ]
     )
 
 
-def is_kalemi_birimi(kalem: str) -> str:
-    n = _normalize_tr(kalem)
-    m3_keys = ("kazi", "grout", "beton", "blokaj", "dolgu", "sap", "tabliye")
-    m_keys = ("borulama", "kasa", "denizlik", "korkuluk")
-    if any(k in n for k in m3_keys):
-        return "m3"
-    if any(k in n for k in m_keys):
-        return "m"
-    return "m2"
-
-
-def is_kalemi_miktari(
-    kalem: str,
-    birim: str,
-    aks_uzunluk_m: float,
-    toplam_alan_m2: float,
-    duvar_kalinligi_m: float,
-) -> float:
-    baz_hacim = toplam_alan_m2 * duvar_kalinligi_m
-    carpan = float(IS_KALEMI_CARPAN.get(kalem, 1.0))
-    if birim == "m3":
-        return baz_hacim * carpan
-    if birim == "m":
-        return aks_uzunluk_m * carpan
-    return toplam_alan_m2 * carpan
-
-
-def build_is_kalemleri_raporu(
-    aks_uzunluk_m: float,
-    toplam_alan_m2: float,
-    duvar_kalinligi_m: float,
-) -> list[dict]:
-    rows: list[dict] = []
-    nan = float("nan")
-    for kalem in IS_KALEMLERI:
-        if kalem != "Bims Blok Duvar":
-            rows.append({"İş Kalemi": kalem, "m³": nan, "m²": nan, "m": nan})
-            continue
-        birim = is_kalemi_birimi(kalem)
-        miktar = round(
-            is_kalemi_miktari(
-                kalem,
-                birim,
-                aks_uzunluk_m=aks_uzunluk_m,
-                toplam_alan_m2=toplam_alan_m2,
-                duvar_kalinligi_m=duvar_kalinligi_m,
-            ),
-            3,
-        )
-        rows.append(
-            {
-                "İş Kalemi": kalem,
-                "m³": miktar if birim == "m3" else nan,
-                "m²": miktar if birim == "m2" else nan,
-                "m": miktar if birim == "m" else nan,
-            }
-        )
-    return rows
-
-
 def render_is_kalemleri_paneli() -> None:
+    st.caption(
+        f"Poz numaraları ve birim fiyatları kaynağı: **{BAYINDIRLIK_FIYAT_KAYNAGI}** "
+        "(₺, KDV hariç). Fiyatlar dönemsel güncellenir; resmî güncel liste için yfk.csb.gov.tr. "
+        "**Miktar** sütununu düzenleyerek tutarları ve toplam keşif bedelini hesaplayabilirsiniz."
+    )
+
     metrics = st.session_state.get("dxf_last_metrics")
-    if not metrics:
+    if metrics:
         st.info(
-            "İş kalemleri bu sekmede (**YAPI İŞLERİ İNŞAAT**) listelenir. "
-            "Önce **DUVAR** sekmesinde analizi başlatın."
+            "DXF analizi referansı — Aks uzunluğu: "
+            f"**{float(metrics.get('aks_uzunluk_m', 0.0)):.2f} m**, "
+            f"Duvar alanı: **{float(metrics.get('toplam_alan_m2', 0.0)):.2f} m²**. "
+            "Duvar/sıva/boya pozlarının miktarını girerken bu değerleri kullanabilirsiniz."
         )
-        return
 
-    duvar_kalinligi = float(st.session_state.get("is_kalemleri_duvar_kalinligi", 0.20))
-
-    aks = round(float(metrics["aks_uzunluk_m"]), 6)
-    alan = round(float(metrics["toplam_alan_m2"]), 6)
-    fp = (aks, alan)
+    # Poz kümesi değiştiyse veya tablo yoksa yeniden oluştur (kullanıcı miktarları korunur).
+    poz_imzasi = tuple(p["poz"] for p in BAYINDIRLIK_POZLARI)
     if (
-        st.session_state.get("_is_kalemleri_fp") != fp
+        st.session_state.get("_poz_imzasi") != poz_imzasi
         or "is_kalemleri_df" not in st.session_state
     ):
-        st.session_state["is_kalemleri_df"] = pd.DataFrame(
-            build_is_kalemleri_raporu(
-                aks_uzunluk_m=float(metrics["aks_uzunluk_m"]),
-                toplam_alan_m2=float(metrics["toplam_alan_m2"]),
-                duvar_kalinligi_m=duvar_kalinligi,
-            )
-        )
-        st.session_state["_is_kalemleri_fp"] = fp
+        st.session_state["is_kalemleri_df"] = _bos_poz_tablosu()
+        st.session_state["_poz_imzasi"] = poz_imzasi
 
+    # Depolanan miktarlardan Tutar'ı (Miktar × Birim Fiyat) her çalışmada yeniden hesapla.
     df = st.session_state["is_kalemleri_df"].copy()
-    editor_key = f"is_k_ed_{aks}_{alan}"
+    df[POZ_COL_MIKTAR] = pd.to_numeric(df[POZ_COL_MIKTAR], errors="coerce").fillna(0.0)
+    df[POZ_COL_TUTAR] = (df[POZ_COL_MIKTAR] * df[POZ_COL_FIYAT]).round(2)
 
     edited = st.data_editor(
         df,
         width="stretch",
         hide_index=True,
         num_rows="fixed",
-        key=editor_key,
+        key="is_kalemleri_editor",
         column_config={
-            "İş Kalemi": st.column_config.TextColumn("İş Kalemi", disabled=True, width="large"),
-            "m³": st.column_config.NumberColumn("m³", format="%.3f"),
-            "m²": st.column_config.NumberColumn("m²", format="%.3f"),
-            "m": st.column_config.NumberColumn("m", format="%.3f"),
+            POZ_COL_POZ: st.column_config.TextColumn(POZ_COL_POZ, disabled=True, width="small"),
+            POZ_COL_TANIM: st.column_config.TextColumn(POZ_COL_TANIM, disabled=True, width="large"),
+            POZ_COL_BIRIM: st.column_config.TextColumn(POZ_COL_BIRIM, disabled=True, width="small"),
+            POZ_COL_FIYAT: st.column_config.NumberColumn(POZ_COL_FIYAT, disabled=True, format="%.2f"),
+            POZ_COL_MIKTAR: st.column_config.NumberColumn(
+                POZ_COL_MIKTAR, min_value=0.0, step=1.0, format="%.2f",
+                help="İmalat miktarını girin (poz birimine göre m², m³, m, Ton vb.).",
+            ),
+            POZ_COL_TUTAR: st.column_config.NumberColumn(
+                POZ_COL_TUTAR, disabled=True, format="%.2f",
+                help="Otomatik hesaplanır: Miktar × Birim Fiyat.",
+            ),
         },
     )
-    edited_df = pd.DataFrame(edited)
-    mask_bims = edited_df["İş Kalemi"] == "Bims Blok Duvar"
-    cols = ["m³", "m²", "m"]
-    nan = float("nan")
-    edited_df.loc[~mask_bims, cols] = nan
 
+    edited_df = pd.DataFrame(edited)
+    edited_df[POZ_COL_MIKTAR] = (
+        pd.to_numeric(edited_df[POZ_COL_MIKTAR], errors="coerce").fillna(0.0)
+    )
+    edited_df[POZ_COL_TUTAR] = (edited_df[POZ_COL_MIKTAR] * edited_df[POZ_COL_FIYAT]).round(2)
     st.session_state["is_kalemleri_df"] = edited_df
 
-    excel_rows = edited_df.to_dict("records")
+    toplam = float(edited_df[POZ_COL_TUTAR].sum())
+    st.metric("Toplam Keşif Bedeli (KDV hariç)", f"{_format_tl(toplam)} ₺")
+
     st.download_button(
-        label="📊 Tüm iş kalemlerini Excel olarak indir",
-        data=build_excel_bytes(excel_rows),
-        file_name=f"is_kalemleri_raporu_{int(time.time())}.xlsx",
+        label="📊 Metrajı Excel olarak indir",
+        data=build_excel_bytes(edited_df.to_dict("records")),
+        file_name=f"bayindirlik_metraj_{int(time.time())}.xlsx",
         mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         width="stretch",
     )
