@@ -17,6 +17,7 @@ import time
 import logging
 import io
 import html
+from datetime import date
 
 import httpx
 from supabase import create_client
@@ -31,7 +32,7 @@ plt.rcParams.update(
 )
 
 st.set_page_config(
-    page_title="🏗️ İnşaat Metraj Analizi",
+    page_title="İnşaat Metraj & Yaklaşık Maliyet",
     layout="wide",
     page_icon="🏗️",
     initial_sidebar_state="expanded",
@@ -58,87 +59,39 @@ THEME = {
     "plot_line_accent": "#0f766e",
 }
 
-# --- PDF'den alınan iş kalemleri (İnşaat İş Kalemleri) ---
-IS_KALEMLERI: tuple[str, ...] = (
-    "Kazı",
-    "Jet Grout",
-    "Zemin Sıkıştırma",
-    "Grobeton",
-    "Temel Yalıtımı",
-    "Temel Betonu",
-    "Su Basman Perde",
-    "Perde Yalıtımı",
-    "Su Basman Dolgu",
-    "Su Basman üstü Blokaj",
-    "Kolon - Kiriş - Tabliye",
-    "Baca Örülmesi",
-    "Çatı Konstrüksiyon",
-    "Çatı Su Yalıtım",
-    "Çatı Isı Yalıtım",
-    "Çatı Kaplama Kiremit",
-    "Baca Şapkası",
-    "Bims Blok Duvar",
-    "PPRC Borulama duvar",
-    "Islak Hacim Kaba Sıva",
-    "Islak Hacim Tavan Sıva",
-    "Tavan Karışık Alçı",
-    "Tavan Saten Alçı",
-    "Duvar Karışık Alçı Sıva",
-    "Duvar Saten Alçı Sıva",
-    "PPRC Borulama döşeme",
-    "Şap",
-    "Sürme Su Yalıtımı",
-    "Seramik Kaplama Duvar (Banyo - WC)",
-    "Seramik Kaplama Duvar (Mutfak)",
-    "Seramik Kaplama Döşeme (Banyo - WC)",
-    "Seramik Kaplama Döşeme (Mutfak)",
-    "Tavan Astar - Boya",
-    "Tavan Son Kat Boya",
-    "İç Cephe Astar - Boya",
-    "İç Cephe Son Kat Boya",
-    "Laminat Parke",
-    "Kör Kasa",
-    "Denizlik",
-    "Kapı",
-    "Pencere",
-    "PVC Pencere ve Isıcam",
-    "Ahşap Kapı",
-    "Demir Depo Kapı",
-    "Çelik Giriş Kapı",
-    "Çelik Kapı Eşik Mermer",
-    "Lavabo Vitrifiye",
-    "Banyo Vitrifiye",
-    "Mutfak Tezgahı",
-    "Mutfak Dolabı",
-    "Kaba Sıva",
-    "Taşyünü Isı Yalıtımı",
-    "Yalıtım Üzeri Sıva",
-    "Pencere Söve",
-    "Dekoratif Sıva",
-    "Tretuvar Betonu",
-    "Andezit kaplama Bina Eteği",
-    "Andezit kaplama döşeme - basamak",
-    "Dış Cephe Astar - Boya",
-    "Dış Cephe Son Kat Boya",
-    "Merdiven Korkuluğu",
-)
+# --- Yaklaşık maliyet / keşif (4734 KİK Madde 9, Yapım İşleri Uyg. Yön.) ---
+# Kaynak: ÇŞB (Bayındırlık) 2025 Eylül güncel İnşaat Birim Fiyat Listesi.
+# Birim fiyatlar yüklenici kârı + genel gider (%25) DÂHİL, KDV HARİÇ'tir; ayrıca %25 EKLENMEZ.
+# Yaklaşık maliyet = Σ(Miktar × Birim Fiyat), KDV hariç (ihale yaklaşık maliyet bedeli).
+BAYINDIRLIK_FIYAT_KAYNAGI = "ÇŞB (Bayındırlık) 2025 Eylül – İnşaat Birim Fiyat Listesi"
+YAKLASIK_MALIYET_KDV_ORANI = 0.20  # Yapım işleri KDV (bilgi amaçlı; yaklaşık maliyete dahil değil)
 
-IS_KALEMI_CARPAN: dict[str, float] = {
-    "Kazı": 0.35,
-    "Jet Grout": 0.18,
-    "Grobeton": 0.08,
-    "Temel Betonu": 0.25,
-    "Su Basman Perde": 0.20,
-    "Su Basman Dolgu": 0.22,
-    "Su Basman üstü Blokaj": 0.10,
-    "Kolon - Kiriş - Tabliye": 0.16,
-    "Baca Örülmesi": 0.04,
-    "Tretuvar Betonu": 0.12,
-    "Şap": 0.05,
-    "Merdiven Korkuluğu": 0.60,
-    "Kapı": 0.10,
-    "Pencere": 0.12,
-}
+BAYINDIRLIK_POZLARI: tuple[dict, ...] = (
+    {"poz": "15.120.1101", "kategori": "Hafriyat", "tanim": "Makine ile her derinlik ve her genişlikte yumuşak ve sert toprak kazılması (Derin kazı)", "birim": "m³", "birim_fiyat": 64.01},
+    {"poz": "15.150.1001", "kategori": "Betonarme", "tanim": "C 8/10 basınç dayanım sınıfında gri renkte normal hazır beton dökülmesi (beton nakli dahil) — grobeton", "birim": "m³", "birim_fiyat": 2811.70},
+    {"poz": "15.150.1004", "kategori": "Betonarme", "tanim": "C 20/25 basınç dayanım sınıfında gri renkte normal hazır beton dökülmesi (beton nakli dahil)", "birim": "m³", "birim_fiyat": 3236.64},
+    {"poz": "15.150.1005", "kategori": "Betonarme", "tanim": "C 25/30 basınç dayanım sınıfında gri renkte normal hazır beton dökülmesi (beton nakli dahil)", "birim": "m³", "birim_fiyat": 3369.45},
+    {"poz": "15.150.1006", "kategori": "Betonarme", "tanim": "C 30/37 basınç dayanım sınıfında gri renkte normal hazır beton dökülmesi (beton nakli dahil)", "birim": "m³", "birim_fiyat": 3502.26},
+    {"poz": "15.160.1003", "kategori": "Betonarme", "tanim": "Ø 8–12 mm nervürlü beton çelik çubuğu; kesilmesi, bükülmesi ve yerine konulması", "birim": "Ton", "birim_fiyat": 44286.24},
+    {"poz": "15.160.1004", "kategori": "Betonarme", "tanim": "Ø 14–28 mm nervürlü beton çelik çubuğu; kesilmesi, bükülmesi ve yerine konulması", "birim": "Ton", "birim_fiyat": 42626.98},
+    {"poz": "15.180.1003", "kategori": "Betonarme", "tanim": "Plywood ile düz yüzeyli betonarme kalıbı yapılması", "birim": "m²", "birim_fiyat": 957.59},
+    {"poz": "15.220.1123", "kategori": "Duvar", "tanim": "175 mm düşey delikli tuğla ile duvar yapılması (W Sınıfı)", "birim": "m²", "birim_fiyat": 1026.88, "metraj_kurali": "duvar_alan"},
+    {"poz": "15.230.1005", "kategori": "Duvar", "tanim": "17,5 cm taşıyıcı olmayan bimsbeton duvar blokları ile duvar yapılması", "birim": "m²", "birim_fiyat": 653.45, "metraj_kurali": "duvar_alan"},
+    {"poz": "15.230.1006", "kategori": "Duvar", "tanim": "19 cm taşıyıcı olmayan bimsbeton duvar blokları ile duvar yapılması", "birim": "m²", "birim_fiyat": 687.34, "metraj_kurali": "duvar_alan"},
+    {"poz": "15.275.1116", "kategori": "Sıva", "tanim": "250 kg çimento dozlu harç ile kaba sıva yapılması", "birim": "m²", "birim_fiyat": 413.69, "metraj_kurali": "ic_yuzey"},
+    {"poz": "15.280.1013", "kategori": "Sıva", "tanim": "Makina alçısı ile duvarlara 20 mm tek kat alçı sıva yapılması", "birim": "m²", "birim_fiyat": 470.39, "metraj_kurali": "ic_yuzey"},
+    {"poz": "15.280.1012", "kategori": "Sıva", "tanim": "Makina alçısı ile tavanlara 15 mm tek kat alçı sıva yapılması", "birim": "m²", "birim_fiyat": 436.43},
+    {"poz": "15.280.1011", "kategori": "Sıva", "tanim": "Saten alçı kaplaması yapılması (ortalama 1 mm)", "birim": "m²", "birim_fiyat": 129.91, "metraj_kurali": "ic_yuzey"},
+    {"poz": "15.250.1111", "kategori": "Şap", "tanim": "2,5 cm kalınlığında 400 kg çimento dozlu şap yapılması", "birim": "m²", "birim_fiyat": 420.68},
+    {"poz": "15.200.1001", "kategori": "Yalıtım", "tanim": "Bodrum perdelerinde su/ısı yalıtımı üzerine HDPE drenaj levhası (150≤basınç<200 kN/m²)", "birim": "m²", "birim_fiyat": 102.68},
+    {"poz": "15.341.1003", "kategori": "Yalıtım", "tanim": "8 cm EPS ile dıştan ısı yalıtımı ve ısı yalıtım sıvası (Mantolama)", "birim": "m²", "birim_fiyat": 977.73, "metraj_kurali": "dis_cephe"},
+    {"poz": "15.341.3003", "kategori": "Yalıtım", "tanim": "8 cm taşyünü ile dıştan ısı yalıtımı ve ısı yalıtım sıvası (Mantolama)", "birim": "m²", "birim_fiyat": 1219.94, "metraj_kurali": "dis_cephe"},
+    {"poz": "15.375.1003", "kategori": "Kaplama", "tanim": "(40×40 cm) I. kalite beyaz seramik yer karosu, 3 mm derz (karo yapıştırıcısı ile)", "birim": "m²", "birim_fiyat": 626.60},
+    {"poz": "15.380.1005", "kategori": "Kaplama", "tanim": "(25×33 / 25×40 cm) I. kalite beyaz seramik duvar karosu, 3 mm derz", "birim": "m²", "birim_fiyat": 644.90, "metraj_kurali": "ic_yuzey"},
+    {"poz": "15.385.1008", "kategori": "Kaplama", "tanim": "(60×60 cm) I. kalite beyaz sırlı porselen karo döşemesi, 3 mm derz", "birim": "m²", "birim_fiyat": 820.21},
+    {"poz": "15.540.1517", "kategori": "Boya", "tanim": "Yeni sıva yüzeylere macun+astar, iki kat su bazlı silikonlu mat iç cephe boyası", "birim": "m²", "birim_fiyat": 348.18, "metraj_kurali": "ic_yuzey"},
+    {"poz": "15.540.1601", "kategori": "Boya", "tanim": "Astar uygulanarak akrilik kopolimer emülsiyon esaslı dış cephe boyası", "birim": "m²", "birim_fiyat": 336.00, "metraj_kurali": "dis_cephe"},
+)
 
 
 def _css_vars_block() -> str:
@@ -877,134 +830,313 @@ def build_excel_bytes(excel_data: list) -> bytes:
     return buffer.getvalue()
 
 
-def _normalize_tr(text: str) -> str:
-    return (
-        text.lower()
-        .replace("ı", "i")
-        .replace("ş", "s")
-        .replace("ğ", "g")
-        .replace("ü", "u")
-        .replace("ö", "o")
-        .replace("ç", "c")
-    )
+def _format_tl(x: float) -> str:
+    """Sayıyı Türkçe para biçiminde döndürür: 1.234.567,89"""
+    try:
+        s = f"{float(x):,.2f}"
+    except (TypeError, ValueError):
+        return "0,00"
+    return s.replace(",", "\u00a0").replace(".", ",").replace("\u00a0", ".")
 
 
-def is_kalemi_birimi(kalem: str) -> str:
-    n = _normalize_tr(kalem)
-    m3_keys = ("kazi", "grout", "beton", "blokaj", "dolgu", "sap", "tabliye")
-    m_keys = ("borulama", "kasa", "denizlik", "korkuluk")
-    if any(k in n for k in m3_keys):
-        return "m3"
-    if any(k in n for k in m_keys):
-        return "m"
-    return "m2"
+# Keşif / yaklaşık maliyet tablosu sütun adları.
+POZ_COL_SIRA = "Sıra"
+POZ_COL_KATEGORI = "Kategori"
+POZ_COL_POZ = "Poz No"
+POZ_COL_TANIM = "İş Kalemi (Tanım)"
+POZ_COL_BIRIM = "Birim"
+POZ_COL_FIYAT = "Birim Fiyat (₺)"
+POZ_COL_MIKTAR = "Miktar"
+POZ_COL_TUTAR = "Tutar (₺)"
 
 
-def is_kalemi_miktari(
-    kalem: str,
-    birim: str,
-    aks_uzunluk_m: float,
-    toplam_alan_m2: float,
-    duvar_kalinligi_m: float,
-) -> float:
-    baz_hacim = toplam_alan_m2 * duvar_kalinligi_m
-    carpan = float(IS_KALEMI_CARPAN.get(kalem, 1.0))
-    if birim == "m3":
-        return baz_hacim * carpan
-    if birim == "m":
-        return aks_uzunluk_m * carpan
-    return toplam_alan_m2 * carpan
+def _poz_lookup() -> dict[str, dict]:
+    return {p["poz"]: p for p in BAYINDIRLIK_POZLARI}
 
 
-def build_is_kalemleri_raporu(
-    aks_uzunluk_m: float,
-    toplam_alan_m2: float,
-    duvar_kalinligi_m: float,
-) -> list[dict]:
+def _enrich_kesif_df(df: pd.DataFrame) -> pd.DataFrame:
+    """data_editor dönüşünde kaybolabilen Kategori/Sıra sütunlarını poz no ile geri yükler."""
+    out = df.copy()
+    lookup = _poz_lookup()
+    if POZ_COL_KATEGORI not in out.columns:
+        out[POZ_COL_KATEGORI] = out[POZ_COL_POZ].map(lambda p: lookup.get(str(p), {}).get("kategori", ""))
+    if POZ_COL_SIRA not in out.columns:
+        out[POZ_COL_SIRA] = list(range(1, len(out) + 1))
+    return out
+
+
+def _kesif_parametreleri() -> dict[str, float]:
+    return {
+        "ic_yuzey_katsayi": float(st.session_state.get("kesif_ic_yuzey_katsayi", 2.0)),
+        "dis_cephe_oran": float(st.session_state.get("kesif_dis_cephe_oran", 0.5)),
+    }
+
+
+def _metraj_miktari(kural: str | None, metrics: dict, params: dict[str, float]) -> float | None:
+    """DXF metriklerinden poz metraj kuralına göre miktar üretir."""
+    if not kural or not metrics:
+        return None
+    alan = float(metrics.get("toplam_alan_m2", 0.0))
+    if alan <= 0.0:
+        return None
+    if kural == "duvar_alan":
+        return round(alan, 2)
+    if kural == "ic_yuzey":
+        return round(alan * params["ic_yuzey_katsayi"], 2)
+    if kural == "dis_cephe":
+        return round(alan * params["dis_cephe_oran"], 2)
+    return None
+
+
+def _bos_poz_tablosu() -> pd.DataFrame:
     rows: list[dict] = []
-    nan = float("nan")
-    for kalem in IS_KALEMLERI:
-        if kalem != "Bims Blok Duvar":
-            rows.append({"İş Kalemi": kalem, "m³": nan, "m²": nan, "m": nan})
-            continue
-        birim = is_kalemi_birimi(kalem)
-        miktar = round(
-            is_kalemi_miktari(
-                kalem,
-                birim,
-                aks_uzunluk_m=aks_uzunluk_m,
-                toplam_alan_m2=toplam_alan_m2,
-                duvar_kalinligi_m=duvar_kalinligi_m,
-            ),
-            3,
-        )
+    for i, p in enumerate(BAYINDIRLIK_POZLARI, start=1):
         rows.append(
             {
-                "İş Kalemi": kalem,
-                "m³": miktar if birim == "m3" else nan,
-                "m²": miktar if birim == "m2" else nan,
-                "m": miktar if birim == "m" else nan,
+                POZ_COL_SIRA: i,
+                POZ_COL_KATEGORI: p["kategori"],
+                POZ_COL_POZ: p["poz"],
+                POZ_COL_TANIM: p["tanim"],
+                POZ_COL_BIRIM: p["birim"],
+                POZ_COL_FIYAT: float(p["birim_fiyat"]),
+                POZ_COL_MIKTAR: 0.0,
+                POZ_COL_TUTAR: 0.0,
             }
         )
-    return rows
+    return pd.DataFrame(rows)
 
 
-def render_is_kalemleri_paneli() -> None:
-    metrics = st.session_state.get("dxf_last_metrics")
-    if not metrics:
-        st.info(
-            "İş kalemleri bu sekmede (**YAPI İŞLERİ İNŞAAT**) listelenir. "
-            "Önce **DUVAR** sekmesinde analizi başlatın."
+def dxf_metrajini_kesfe_aktar(metrics: dict) -> pd.DataFrame:
+    """DXF duvar metrajını ilgili pozların miktar sütununa yazar (mevcut satırlar korunur)."""
+    params = _kesif_parametreleri()
+    df = st.session_state.get("is_kalemleri_df")
+    if not isinstance(df, pd.DataFrame) or df.empty:
+        df = _bos_poz_tablosu()
+    else:
+        df = df.copy()
+
+    poz_to_idx = {str(row[POZ_COL_POZ]): idx for idx, row in df.iterrows()}
+    for p in BAYINDIRLIK_POZLARI:
+        kural = p.get("metraj_kurali")
+        if not kural:
+            continue
+        miktar = _metraj_miktari(kural, metrics, params)
+        if miktar is None:
+            continue
+        idx = poz_to_idx.get(p["poz"])
+        if idx is not None:
+            df.at[idx, POZ_COL_MIKTAR] = miktar
+
+    df[POZ_COL_TUTAR] = (
+        pd.to_numeric(df[POZ_COL_MIKTAR], errors="coerce").fillna(0.0)
+        * pd.to_numeric(df[POZ_COL_FIYAT], errors="coerce").fillna(0.0)
+    ).round(2)
+    return df
+
+
+def kategori_ozeti_df(kesif_df: pd.DataFrame) -> pd.DataFrame:
+    """Kategori bazında keşif tutar özeti."""
+    tmp = kesif_df.copy()
+    tmp[POZ_COL_TUTAR] = pd.to_numeric(tmp[POZ_COL_TUTAR], errors="coerce").fillna(0.0)
+    ozet = (
+        tmp.groupby(POZ_COL_KATEGORI, as_index=False)[POZ_COL_TUTAR]
+        .sum()
+        .rename(columns={POZ_COL_TUTAR: "Tutar (₺)"})
+    )
+    ozet = ozet.sort_values("Tutar (₺)", ascending=False)
+    return ozet
+
+
+def hesapla_yaklasik_maliyet(kesif_df: pd.DataFrame, kdv_orani: float = YAKLASIK_MALIYET_KDV_ORANI) -> dict[str, float]:
+    """4734 KİK uyarınca yaklaşık maliyet = keşif toplamı (KDV hariç)."""
+    kesif_toplam = float(
+        pd.to_numeric(kesif_df[POZ_COL_TUTAR], errors="coerce").fillna(0.0).sum()
+    )
+    kdv_tutar = round(kesif_toplam * kdv_orani, 2)
+    return {
+        "kesif_toplam_kdv_haric": round(kesif_toplam, 2),
+        "kdv_orani": kdv_orani,
+        "kdv_tutar": kdv_tutar,
+        "genel_toplam_kdv_dahil": round(kesif_toplam + kdv_tutar, 2),
+    }
+
+
+def build_yaklasik_maliyet_excel(
+    kesif_df: pd.DataFrame,
+    ozet: dict[str, float],
+    kategori_df: pd.DataFrame,
+) -> bytes:
+    """İhale yaklaşık maliyet cetveli: Özet + Kategori + Keşif sayfaları."""
+    buffer = io.BytesIO()
+    proje = str(st.session_state.get("proje_adi", "") or "—")
+    idare = str(st.session_state.get("idare_adi", "") or "—")
+    kesif_tarihi = str(st.session_state.get("kesif_tarihi", "") or "—")
+
+    with pd.ExcelWriter(buffer, engine="xlsxwriter") as writer:
+        wb = writer.book
+        hdr = wb.add_format({"bold": True, "bg_color": "#0f766e", "font_color": "#ffffff"})
+        money = wb.add_format({"num_format": "#,##0.00"})
+        bold = wb.add_format({"bold": True})
+
+        # --- Özet sayfası ---
+        ws = wb.add_worksheet("Yaklasik_Maliyet_Ozeti")
+        writer.sheets["Yaklasik_Maliyet_Ozeti"] = ws
+        ws.write(0, 0, "YAKLAŞIK MALİYET HESAP CETVELİ", bold)
+        ws.write(2, 0, "Proje Adı")
+        ws.write(2, 1, proje)
+        ws.write(3, 0, "İdare")
+        ws.write(3, 1, idare)
+        ws.write(4, 0, "Keşif Tarihi")
+        ws.write(4, 1, kesif_tarihi)
+        ws.write(5, 0, "Birim Fiyat Kaynağı")
+        ws.write(5, 1, BAYINDIRLIK_FIYAT_KAYNAGI)
+        ws.write(7, 0, "Kategori")
+        ws.write(7, 1, "Tutar (₺)", hdr)
+        row = 8
+        for _, r in kategori_df.iterrows():
+            ws.write(row, 0, r["Kategori"])
+            ws.write_number(row, 1, float(r["Tutar (₺)"]), money)
+            row += 1
+        row += 1
+        ws.write(row, 0, "YAKLAŞIK MALİYET (KDV hariç)", bold)
+        ws.write_number(row, 1, ozet["kesif_toplam_kdv_haric"], money)
+        row += 1
+        ws.write(row, 0, f"KDV (%{int(ozet['kdv_orani'] * 100)}) — bilgi amaçlı")
+        ws.write_number(row, 1, ozet["kdv_tutar"], money)
+        row += 1
+        ws.write(row, 0, "Genel Toplam (KDV dahil) — bilgi amaçlı", bold)
+        ws.write_number(row, 1, ozet["genel_toplam_kdv_dahil"], money)
+        row += 2
+        ws.write(
+            row,
+            0,
+            "Not: ÇŞB birim fiyatları yüklenici kârı + genel gider dahildir; ayrıca %25 eklenmez. "
+            "Yaklaşık maliyet 4734 KİK Madde 9 uyarınca KDV hariçtir.",
         )
-        return
 
-    duvar_kalinligi = float(st.session_state.get("is_kalemleri_duvar_kalinligi", 0.20))
+        kategori_df.to_excel(writer, index=False, sheet_name="Kategori_Ozeti")
+        export_kesif = kesif_df.copy()
+        export_kesif = export_kesif[
+            pd.to_numeric(export_kesif[POZ_COL_MIKTAR], errors="coerce").fillna(0.0) > 0
+        ]
+        if export_kesif.empty:
+            export_kesif = kesif_df
+        export_kesif.to_excel(writer, index=False, sheet_name="Kesif")
 
-    aks = round(float(metrics["aks_uzunluk_m"]), 6)
-    alan = round(float(metrics["toplam_alan_m2"]), 6)
-    fp = (aks, alan)
+    return buffer.getvalue()
+
+
+def render_yaklasik_maliyet_paneli() -> None:
+    """Yapı işleri keşif tablosu + yaklaşık maliyet özeti (4734 KİK uyumlu)."""
+    st.markdown("### 📋 Keşif ve Yaklaşık Maliyet")
+    st.caption(
+        f"**Birim fiyat kaynağı:** {BAYINDIRLIK_FIYAT_KAYNAGI}. "
+        "Fiyatlar yüklenici kârı + genel gider **dahil**, KDV **hariç**tir (ayrıca %25 eklenmez). "
+        "Yaklaşık maliyet = Σ(Miktar × Birim Fiyat), **KDV hariç** (4734 KİK Md. 9)."
+    )
+
+    metrics = st.session_state.get("dxf_last_metrics")
+    params = _kesif_parametreleri()
+
+    col_a, col_b = st.columns([3, 1])
+    with col_a:
+        if metrics:
+            st.info(
+                f"**DXF metrajı:** Aks uzunluğu **{float(metrics.get('aks_uzunluk_m', 0)):.2f} m**, "
+                f"duvar alanı **{float(metrics.get('toplam_alan_m2', 0)):.2f} m²**. "
+                f"İç yüzey katsayısı **{params['ic_yuzey_katsayi']:.1f}**, "
+                f"dış cephe oranı **{params['dis_cephe_oran']:.0%}**."
+            )
+        else:
+            st.warning(
+                "DXF analizi henüz yapılmadı. **DUVAR** sekmesinden analiz başlatın; ardından "
+                "«DXF metrajını keşfe aktar» ile duvar/sıva/boya poz miktarları otomatik dolar."
+            )
+    with col_b:
+        if metrics and st.button("📥 DXF metrajını keşfe aktar", type="primary", width="stretch"):
+            st.session_state["is_kalemleri_df"] = dxf_metrajini_kesfe_aktar(metrics)
+            st.success("DXF metrajı keşif tablosuna aktarıldı.")
+            st.rerun()
+
+    poz_imzasi = tuple(p["poz"] for p in BAYINDIRLIK_POZLARI)
     if (
-        st.session_state.get("_is_kalemleri_fp") != fp
+        st.session_state.get("_poz_imzasi") != poz_imzasi
         or "is_kalemleri_df" not in st.session_state
     ):
-        st.session_state["is_kalemleri_df"] = pd.DataFrame(
-            build_is_kalemleri_raporu(
-                aks_uzunluk_m=float(metrics["aks_uzunluk_m"]),
-                toplam_alan_m2=float(metrics["toplam_alan_m2"]),
-                duvar_kalinligi_m=duvar_kalinligi,
-            )
-        )
-        st.session_state["_is_kalemleri_fp"] = fp
+        st.session_state["is_kalemleri_df"] = _bos_poz_tablosu()
+        st.session_state["_poz_imzasi"] = poz_imzasi
 
     df = st.session_state["is_kalemleri_df"].copy()
-    editor_key = f"is_k_ed_{aks}_{alan}"
+    df[POZ_COL_MIKTAR] = pd.to_numeric(df[POZ_COL_MIKTAR], errors="coerce").fillna(0.0)
+    df[POZ_COL_TUTAR] = (df[POZ_COL_MIKTAR] * df[POZ_COL_FIYAT]).round(2)
 
-    edited = st.data_editor(
-        df,
-        width="stretch",
-        hide_index=True,
-        num_rows="fixed",
-        key=editor_key,
-        column_config={
-            "İş Kalemi": st.column_config.TextColumn("İş Kalemi", disabled=True, width="large"),
-            "m³": st.column_config.NumberColumn("m³", format="%.3f"),
-            "m²": st.column_config.NumberColumn("m²", format="%.3f"),
-            "m": st.column_config.NumberColumn("m", format="%.3f"),
-        },
-    )
-    edited_df = pd.DataFrame(edited)
-    mask_bims = edited_df["İş Kalemi"] == "Bims Blok Duvar"
-    cols = ["m³", "m²", "m"]
-    nan = float("nan")
-    edited_df.loc[~mask_bims, cols] = nan
+    tab_kesif, tab_ozet = st.tabs(["Keşif Tablosu", "Yaklaşık Maliyet Özeti"])
 
-    st.session_state["is_kalemleri_df"] = edited_df
+    with tab_kesif:
+        edited = st.data_editor(
+            df,
+            width="stretch",
+            hide_index=True,
+            num_rows="fixed",
+            key="is_kalemleri_editor",
+            column_config={
+                POZ_COL_SIRA: st.column_config.NumberColumn(POZ_COL_SIRA, disabled=True, width="small"),
+                POZ_COL_KATEGORI: st.column_config.TextColumn(POZ_COL_KATEGORI, disabled=True, width="small"),
+                POZ_COL_POZ: st.column_config.TextColumn(POZ_COL_POZ, disabled=True, width="small"),
+                POZ_COL_TANIM: st.column_config.TextColumn(POZ_COL_TANIM, disabled=True, width="large"),
+                POZ_COL_BIRIM: st.column_config.TextColumn(POZ_COL_BIRIM, disabled=True, width="small"),
+                POZ_COL_FIYAT: st.column_config.NumberColumn(POZ_COL_FIYAT, disabled=True, format="%.2f"),
+                POZ_COL_MIKTAR: st.column_config.NumberColumn(
+                    POZ_COL_MIKTAR, min_value=0.0, step=1.0, format="%.2f",
+                    help="Keşif miktarı (poz birimine göre).",
+                ),
+                POZ_COL_TUTAR: st.column_config.NumberColumn(POZ_COL_TUTAR, disabled=True, format="%.2f"),
+            },
+        )
+        edited_df = _enrich_kesif_df(pd.DataFrame(edited))
+        edited_df[POZ_COL_MIKTAR] = pd.to_numeric(edited_df[POZ_COL_MIKTAR], errors="coerce").fillna(0.0)
+        edited_df[POZ_COL_TUTAR] = (edited_df[POZ_COL_MIKTAR] * edited_df[POZ_COL_FIYAT]).round(2)
+        miktar_degisti = not edited_df[POZ_COL_MIKTAR].round(6).equals(df[POZ_COL_MIKTAR].round(6))
+        st.session_state["is_kalemleri_df"] = edited_df
+        if miktar_degisti:
+            st.rerun()
 
-    excel_rows = edited_df.to_dict("records")
+    with tab_ozet:
+        kesif_df = _enrich_kesif_df(st.session_state["is_kalemleri_df"])
+        ozet = hesapla_yaklasik_maliyet(kesif_df)
+        kat_df = kategori_ozeti_df(kesif_df)
+
+        st.markdown("#### Kategori Özeti")
+        st.dataframe(kat_df, width="stretch", hide_index=True)
+
+        st.divider()
+        st.markdown("#### Yaklaşık Maliyet Hesap Cetveli")
+        c1, c2, c3 = st.columns(3)
+        c1.metric(
+            "Yaklaşık Maliyet (KDV hariç)",
+            f"{_format_tl(ozet['kesif_toplam_kdv_haric'])} ₺",
+            help="4734 KİK Md. 9 — ihale yaklaşık maliyet bedeli",
+        )
+        c2.metric(
+            f"KDV (%{int(ozet['kdv_orani'] * 100)}) — bilgi",
+            f"{_format_tl(ozet['kdv_tutar'])} ₺",
+        )
+        c3.metric(
+            "Genel Toplam (KDV dahil) — bilgi",
+            f"{_format_tl(ozet['genel_toplam_kdv_dahil'])} ₺",
+        )
+        st.caption(
+            "İhale dokümanında yaklaşık maliyet **KDV hariç** gösterilir; KDV ayrı satırda bilgi amaçlıdır."
+        )
+
+    kesif_df = _enrich_kesif_df(st.session_state["is_kalemleri_df"])
+    ozet = hesapla_yaklasik_maliyet(kesif_df)
+    kat_df = kategori_ozeti_df(kesif_df)
+
     st.download_button(
-        label="📊 Tüm iş kalemlerini Excel olarak indir",
-        data=build_excel_bytes(excel_rows),
-        file_name=f"is_kalemleri_raporu_{int(time.time())}.xlsx",
+        label="📥 Yaklaşık Maliyet Cetveli (Excel)",
+        data=build_yaklasik_maliyet_excel(kesif_df, ozet, kat_df),
+        file_name=f"yaklasik_maliyet_{int(time.time())}.xlsx",
         mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         width="stretch",
     )
@@ -1018,17 +1150,28 @@ def render_analysis_results(
     hedef_katman: str = "",
     layer_hints: list[str] | None = None,
 ) -> dict[str, float]:
-    """Referans düzen: sol önizleme, sağ Aks uzunluğu / Toplam alan ve Excel indirme."""
+    """Referans düzen: sol önizleme, sağ Aks uzunluğu / Toplam alan ve Excel indirme.
+
+    Eşleşen geometri bulunamadığında (``total_length <= 0``) yalnızca uyarı ve
+    ücretsiz önizleme gösterilir; sıfır değerli metrik/indirme üretilmez. Kredi
+    düşme kararı çağıran tarafa aittir (bkz. DUVAR sekmesi buton akışı).
+    """
     if total_length <= 0.0:
         st.warning(
-            f"**{hedef_katman or 'DUVAR'}** ile eşleşen çizgi / yay / spline bulunamadı. "
-            "Kenar çubuğundaki **Duvar Katmanı** değerini dosyanızdaki katman adıyla aynı (veya içeren) olacak şekilde güncelleyin."
+            f"**{hedef_katman or 'DUVAR'}** ile eşleşen çizgi / yay / spline bulunamadı; "
+            "analiz hakkınız **düşülmedi**. Kenar çubuğundaki **Duvar Katmanı** değerini "
+            "dosyanızdaki katman adıyla aynı (veya onu içeren) olacak şekilde güncelleyip tekrar deneyin."
         )
         if layer_hints:
             tail = ", ".join(layer_hints[:40])
             if len(layer_hints) > 40:
                 tail += " …"
             st.caption(f"Dosyada görülen katman örnekleri: {tail}")
+        col_left, _ = st.columns([2, 1])
+        with col_left:
+            st.pyplot(fig, clear_figure=False)
+        return {"aks_uzunluk_m": 0.0, "toplam_alan_m2": 0.0}
+
     excel_data, aks_uzunluk, toplam_alan = excel_rows_duvar(
         total_length, birim, kat_yuksekligi
     )
@@ -1049,38 +1192,120 @@ def render_analysis_results(
     return {"aks_uzunluk_m": float(aks_uzunluk), "toplam_alan_m2": float(toplam_alan)}
 
 
-def run_dxf_analysis(
+def _set_dxf_outcome(outcome: dict) -> None:
+    """Analiz sonucunu oturuma yazar; önceki figürü sızıntı olmadan kapatır."""
+    prev = st.session_state.get("dxf_outcome")
+    if (
+        isinstance(prev, dict)
+        and prev.get("fig") is not None
+        and prev.get("fig") is not outcome.get("fig")
+    ):
+        try:
+            plt.close(prev["fig"])
+        except Exception:
+            pass
+    st.session_state["dxf_outcome"] = outcome
+
+
+def _clear_dxf_outcome() -> None:
+    prev = st.session_state.pop("dxf_outcome", None)
+    if isinstance(prev, dict) and prev.get("fig") is not None:
+        try:
+            plt.close(prev["fig"])
+        except Exception:
+            pass
+    st.session_state.pop("dxf_last_metrics", None)
+
+
+def render_dxf_outcome() -> None:
+    """Son analiz sonucunu (hata / eşleşme yok / başarı) yeniden çizimlerde de gösterir.
+
+    Sonucun oturumda saklanması sayesinde kredi düşümünden sonra ``st.rerun`` ile
+    kenar çubuğu güncellenirken analiz çıktısı ekranda kalır.
+    """
+    outcome = st.session_state.get("dxf_outcome")
+    if not isinstance(outcome, dict):
+        return
+    kind = outcome.get("kind")
+    if kind == "error":
+        st.error(outcome.get("message", "Bilinmeyen bir hata oluştu."))
+        return
+    fig = outcome.get("fig")
+    if fig is None:
+        return
+    metrics = render_analysis_results(
+        fig,
+        float(outcome.get("total_length", 0.0)),
+        outcome.get("birim", "cm"),
+        float(outcome.get("kat", 2.85)),
+        outcome.get("hedef", ""),
+        outcome.get("layer_hints"),
+    )
+    if kind == "ok":
+        st.session_state["dxf_last_metrics"] = metrics
+
+
+class DxfAnalizHatasi(Exception):
+    """Kullanıcıya doğrudan gösterilebilecek, anlaşılır DXF analiz hatası."""
+
+
+def dogrula_yuklenen_dosya(dosya_adi: str, veri: bytes) -> None:
+    """Analize başlamadan önce yüklenen dosyayı doğrular (kredi düşülmeden).
+
+    Geçersiz durumda kullanıcıya gösterilebilecek ``DxfAnalizHatasi`` fırlatır.
+    """
+    if not veri:
+        raise DxfAnalizHatasi(
+            "Yüklenen dosya boş görünüyor. Lütfen geçerli bir **.dxf** dosyası seçin."
+        )
+    ad = (dosya_adi or "").strip().lower()
+    if ad.endswith(".dwg"):
+        raise DxfAnalizHatasi(
+            "**DWG** dosyaları doğrudan desteklenmez. CAD programınızdan çizimi "
+            "**DXF** olarak dışa aktarıp yükleyin."
+        )
+    # Uzantı boş olabilir (bazı iOS/Safari yüklemeleri); yalnızca bilinen yanlış
+    # uzantıları reddet, .dxf veya uzantısızları içerik kontrolüne bırak.
+    if "." in ad and not ad.endswith(".dxf"):
+        raise DxfAnalizHatasi(
+            "Yalnızca **.dxf** uzantılı dosyalar desteklenir. Lütfen bir DXF dosyası yükleyin."
+        )
+
+
+def compute_dxf_metrics(
     uploaded_bytes: bytes,
     katman_secimi: str,
-    birim: str,
-    kat_yuksekligi: float,
-) -> dict[str, float] | None:
-    """Geçici dosya → DXF okuma → duvar metrajı (1 bilet çağıran tarafta düşülür)."""
+) -> tuple:
+    """DXF'i okuyup önizleme figürü + toplam duvar uzunluğunu hesaplar.
+
+    Yalnızca hesaplama yapar: kredi düşmez ve UI çizmez. Böylece çağıran taraf
+    başarı/eşleşme durumuna göre kredi düşme kararını verebilir.
+
+    Dönüş: ``(fig, total_length, hedef_katman, layer_hints)``.
+    Hata durumunda ``DxfAnalizHatasi`` fırlatır.
+    """
     for _name in ("ezdxf", "ezdxf.xref", "ezdxf.options"):
         logging.getLogger(_name).setLevel(logging.ERROR)
     with tempfile.NamedTemporaryFile(delete=False, suffix=".dxf") as tmp:
         tmp.write(uploaded_bytes)
         tmp_path = tmp.name
-    fig = None
     try:
         plt.close("all")
-        doc = ezdxf.readfile(tmp_path)
+        try:
+            doc = ezdxf.readfile(tmp_path)
+        except ezdxf.DXFStructureError as e:
+            raise DxfAnalizHatasi(
+                "DXF dosyası okunamadı; dosya bozuk ya da geçerli bir DXF değil. "
+                "Dosyayı CAD programınızdan yeniden **DXF** olarak kaydedip tekrar deneyin."
+            ) from e
+        except (IOError, OSError) as e:
+            raise DxfAnalizHatasi(
+                "DXF dosyası açılamadı. Dosyanın zarar görmediğinden emin olup tekrar deneyin."
+            ) from e
         msp = doc.modelspace()
         hedef_katman = (katman_secimi.strip().upper() or "DUVAR")
         fig, _ax, total_length, layer_hints = dxf_figure_from_modelspace(msp, hedef_katman)
-        return render_analysis_results(
-            fig,
-            total_length,
-            birim,
-            kat_yuksekligi,
-            hedef_katman,
-            layer_hints,
-        )
-    except Exception as e:
-        st.error(f"DXF işlenirken hata: {e}")
-        if fig is not None:
-            plt.close(fig)
-        return None
+        return fig, total_length, hedef_katman, layer_hints
     finally:
         if os.path.isfile(tmp_path):
             try:
@@ -1293,6 +1518,34 @@ with st.sidebar:
     )
 
     st.divider()
+
+    with st.expander("📋 Proje / İhale Bilgileri"):
+        st.text_input("Proje Adı", key="proje_adi", placeholder="Örn: Konut İnşaatı")
+        st.text_input("İdare", key="idare_adi", placeholder="Örn: … Belediyesi")
+        if "kesif_tarihi" not in st.session_state:
+            st.session_state.kesif_tarihi = date.today().isoformat()
+        st.text_input("Keşif Tarihi", key="kesif_tarihi")
+        st.caption(f"Birim fiyat dönemi: **{BAYINDIRLIK_FIYAT_KAYNAGI}**")
+
+    with st.expander("⚙️ Keşif Parametreleri"):
+        st.number_input(
+            "İç yüzey katsayısı (sıva/boya)",
+            key="kesif_ic_yuzey_katsayi",
+            value=2.0,
+            min_value=1.0,
+            step=0.5,
+            help="Duvar alanı × katsayı = iç yüzey metrajı (iki yüz için 2).",
+        )
+        st.number_input(
+            "Dış cephe oranı (mantolama/dış boya)",
+            key="kesif_dis_cephe_oran",
+            value=0.5,
+            min_value=0.0,
+            max_value=1.0,
+            step=0.05,
+            help="Toplam duvar alanının dış cepheye düşen oranı.",
+        )
+
     if has_credits:
         # iOS / Safari dosya seçicide .dxf bazen gri kalıyor; bu yüzden tür filtresini kaldırıp
         # uzantı kontrolünü analiz butonunda yapıyoruz.
@@ -1331,6 +1584,7 @@ with st.sidebar:
                 st.session_state.logged_in = False
                 st.session_state.user_email = ""
                 _invalidate_sidebar_user_cache()
+                _clear_dxf_outcome()
                 st.success("Hesabınız silindi.")
                 st.rerun()
             except Exception as e:
@@ -1340,6 +1594,7 @@ with st.sidebar:
                 st.session_state.logged_in = False
                 st.session_state.user_email = ""
                 _invalidate_sidebar_user_cache()
+                _clear_dxf_outcome()
                 st.warning(
                     "Veritabanına erişilemediği için yerel oturum hesabı silindi. "
                     f"Ayrıntı: {e!s}"
@@ -1350,44 +1605,69 @@ with st.sidebar:
         st.session_state.logged_in = False
         st.session_state.user_email = ""
         _invalidate_sidebar_user_cache()
+        _clear_dxf_outcome()
         st.rerun()
 
 st.title("İnşaat Metraj Analiz Paneli")
 
 # Üst sekmeler: DUVAR (DXF), ardından üç YAPI sekmesi (İnşaat / Mekanik / Elektrik).
 with st.container(key="metraj_root_tabs"):
-    tab_dxf, tab_yapi_insaat, tab_yapi_mekanik, tab_yapi_elektrik = st.tabs(
-        ["DUVAR", "YAPI İŞLERİ İNŞAAT", "YAPI İŞLERİ MEKANİK", "YAPI İŞLERİ ELEKTRİK"]
+    tab_dxf, tab_yaklasik, tab_yapi_mekanik, tab_yapi_elektrik = st.tabs(
+        ["DUVAR", "YAKLAŞIK MALİYET", "YAPI İŞLERİ MEKANİK", "YAPI İŞLERİ ELEKTRİK"]
     )
     with tab_dxf:
         katman_secimi = str(st.session_state.get("dxf_hedef_katman", "DUVAR")).strip()
 
-        if uploaded:
-            if st.button("📥 Analizi Başlat (1 Bilet)", type="primary"):
-                if IOS_APP_MODE or use_credit(st.session_state.user_email):
-                    try:
-                        with st.spinner("DXF işleniyor; büyük dosyalarda birkaç dakika sürebilir…"):
-                            metrics = run_dxf_analysis(
-                                uploaded.getvalue(),
-                                katman_secimi,
-                                birim,
-                                kat_yuksekligi,
-                            )
-                            if metrics:
-                                st.session_state["dxf_last_metrics"] = metrics
-                        _invalidate_sidebar_user_cache()
-                    except Exception as e:
-                        st.error(f"Hata: {str(e)}")
+        if uploaded and st.button("📥 Analizi Başlat (1 Bilet)", type="primary"):
+            fig = None
+            try:
+                dogrula_yuklenen_dosya(getattr(uploaded, "name", ""), uploaded.getvalue())
+                with st.spinner("DXF işleniyor; büyük dosyalarda birkaç dakika sürebilir…"):
+                    fig, total_length, hedef_katman, layer_hints = compute_dxf_metrics(
+                        uploaded.getvalue(),
+                        katman_secimi,
+                    )
+            except DxfAnalizHatasi as e:
+                # Bilinen/anlaşılır hata: kredi düşme.
+                _set_dxf_outcome({"kind": "error", "message": str(e)})
+            except Exception as e:  # noqa: BLE001 - beklenmeyen hata; kredi düşme.
+                logging.exception("DXF analizinde beklenmeyen hata")
+                _set_dxf_outcome(
+                    {"kind": "error", "message": f"DXF işlenirken beklenmeyen bir hata oluştu: {e}"}
+                )
+            else:
+                ortak = {
+                    "fig": fig,
+                    "total_length": total_length,
+                    "birim": birim,
+                    "kat": kat_yuksekligi,
+                    "hedef": hedef_katman,
+                    "layer_hints": layer_hints,
+                }
+                if total_length <= 0.0:
+                    # Eşleşen geometri yok: ücretsiz önizleme göster, kredi düşme.
+                    _set_dxf_outcome({"kind": "nomatch", **ortak})
+                elif IOS_APP_MODE or use_credit(st.session_state.user_email):
+                    _set_dxf_outcome({"kind": "ok", **ortak})
+                    _invalidate_sidebar_user_cache()
                 else:
-                    st.error("Yetersiz analiz hakkı!")
-        else:
+                    if fig is not None:
+                        plt.close(fig)
+                    _set_dxf_outcome({"kind": "error", "message": "Yetersiz analiz hakkı!"})
+            # Kredi düşümü sonrası kenar çubuğu bakiyesini anında yansıtmak için yeniden çalıştır;
+            # sonuç oturumda saklandığından ekranda kalır.
+            st.rerun()
+
+        has_outcome = isinstance(st.session_state.get("dxf_outcome"), dict)
+        if not uploaded and not has_outcome:
             st.info(
                 f"Hoş geldiniz **{st.session_state.user_email}**. Analiz için kenar çubuğundan DXF yükleyin. "
                 "Dosya yüklendikten sonra analizi başlatabilirsiniz."
             )
+        render_dxf_outcome()
 
-    with tab_yapi_insaat:
-        render_is_kalemleri_paneli()
+    with tab_yaklasik:
+        render_yaklasik_maliyet_paneli()
 
     with tab_yapi_mekanik:
         st.info("YAPI İŞLERİ MEKANİK — Bu bölüm yakında eklenecek.")
