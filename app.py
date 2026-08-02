@@ -921,7 +921,13 @@ def render_is_kalemleri_paneli() -> None:
         pd.to_numeric(edited_df[POZ_COL_MIKTAR], errors="coerce").fillna(0.0)
     )
     edited_df[POZ_COL_TUTAR] = (edited_df[POZ_COL_MIKTAR] * edited_df[POZ_COL_FIYAT]).round(2)
+    miktar_degisti = not edited_df[POZ_COL_MIKTAR].round(6).equals(
+        df[POZ_COL_MIKTAR].round(6)
+    )
     st.session_state["is_kalemleri_df"] = edited_df
+    if miktar_degisti:
+        # Satır bazındaki Tutar sütununu anında güncellemek için tabloyu yeniden çiz.
+        st.rerun()
 
     toplam = float(edited_df[POZ_COL_TUTAR].sum())
     st.metric("Toplam Keşif Bedeli (KDV hariç)", f"{_format_tl(toplam)} ₺")
