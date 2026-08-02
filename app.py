@@ -17,6 +17,7 @@ import time
 import logging
 import io
 import html
+from datetime import date
 
 import httpx
 from supabase import create_client
@@ -31,7 +32,7 @@ plt.rcParams.update(
 )
 
 st.set_page_config(
-    page_title="🏗️ İnşaat Metraj Analizi",
+    page_title="İnşaat Metraj & Yaklaşık Maliyet",
     layout="wide",
     page_icon="🏗️",
     initial_sidebar_state="expanded",
@@ -58,38 +59,38 @@ THEME = {
     "plot_line_accent": "#0f766e",
 }
 
-# --- Yapı İşleri İnşaat iş kalemleri ---
-# Kaynak: Çevre, Şehircilik ve İklim Değişikliği Bakanlığı (Bayındırlık),
-# 2025 Eylül ayı güncel İnşaat Birim Fiyat Listesi. Poz numaraları, tanımlar,
-# birimler ve birim fiyatlar (₺, KDV hariç) resmî listeden birebir alınmıştır.
-# Fiyatlar dönemsel olarak güncellenir; güncel liste için yfk.csb.gov.tr.
+# --- Yaklaşık maliyet / keşif (4734 KİK Madde 9, Yapım İşleri Uyg. Yön.) ---
+# Kaynak: ÇŞB (Bayındırlık) 2025 Eylül güncel İnşaat Birim Fiyat Listesi.
+# Birim fiyatlar yüklenici kârı + genel gider (%25) DÂHİL, KDV HARİÇ'tir; ayrıca %25 EKLENMEZ.
+# Yaklaşık maliyet = Σ(Miktar × Birim Fiyat), KDV hariç (ihale yaklaşık maliyet bedeli).
 BAYINDIRLIK_FIYAT_KAYNAGI = "ÇŞB (Bayındırlık) 2025 Eylül – İnşaat Birim Fiyat Listesi"
+YAKLASIK_MALIYET_KDV_ORANI = 0.20  # Yapım işleri KDV (bilgi amaçlı; yaklaşık maliyete dahil değil)
 
 BAYINDIRLIK_POZLARI: tuple[dict, ...] = (
-    {"poz": "15.120.1101", "tanim": "Makine ile her derinlik ve her genişlikte yumuşak ve sert toprak kazılması (Derin kazı)", "birim": "m³", "birim_fiyat": 64.01},
-    {"poz": "15.150.1001", "tanim": "Beton santralinde üretilen C 8/10 basınç dayanım sınıfında gri renkte normal hazır beton dökülmesi (beton nakli dahil) — grobeton", "birim": "m³", "birim_fiyat": 2811.70},
-    {"poz": "15.150.1004", "tanim": "Beton santralinde üretilen C 20/25 basınç dayanım sınıfında gri renkte normal hazır beton dökülmesi (beton nakli dahil)", "birim": "m³", "birim_fiyat": 3236.64},
-    {"poz": "15.150.1005", "tanim": "Beton santralinde üretilen C 25/30 basınç dayanım sınıfında gri renkte normal hazır beton dökülmesi (beton nakli dahil)", "birim": "m³", "birim_fiyat": 3369.45},
-    {"poz": "15.150.1006", "tanim": "Beton santralinde üretilen C 30/37 basınç dayanım sınıfında gri renkte normal hazır beton dökülmesi (beton nakli dahil)", "birim": "m³", "birim_fiyat": 3502.26},
-    {"poz": "15.160.1003", "tanim": "Ø 8 - Ø 12 mm nervürlü beton çelik çubuğu; kesilmesi, bükülmesi ve yerine konulması", "birim": "Ton", "birim_fiyat": 44286.24},
-    {"poz": "15.160.1004", "tanim": "Ø 14 - Ø 28 mm nervürlü beton çelik çubuğu; kesilmesi, bükülmesi ve yerine konulması", "birim": "Ton", "birim_fiyat": 42626.98},
-    {"poz": "15.180.1003", "tanim": "Plywood ile düz yüzeyli betonarme kalıbı yapılması", "birim": "m²", "birim_fiyat": 957.59},
-    {"poz": "15.220.1123", "tanim": "175 mm kalınlığında düşey delikli tuğla (240 x 175 x 235 mm) ile duvar yapılması (W Sınıfı 600-800 kg/m³)", "birim": "m²", "birim_fiyat": 1026.88},
-    {"poz": "15.230.1005", "tanim": "17,5 cm kalınlığındaki taşıyıcı olmayan bimsbeton duvar blokları ile duvar yapılması (bimsbeton tutkalı ile)", "birim": "m²", "birim_fiyat": 653.45},
-    {"poz": "15.230.1006", "tanim": "19 cm kalınlığındaki taşıyıcı olmayan bimsbeton duvar blokları ile duvar yapılması (bimsbeton tutkalı ile)", "birim": "m²", "birim_fiyat": 687.34},
-    {"poz": "15.275.1116", "tanim": "250 kg çimento dozlu harç ile kaba sıva yapılması", "birim": "m²", "birim_fiyat": 413.69},
-    {"poz": "15.280.1013", "tanim": "Makina alçısı ile duvarlara 20 mm kalınlığında tek kat alçı sıva yapılması (beton, tuğla vb. yüzeylere)", "birim": "m²", "birim_fiyat": 470.39},
-    {"poz": "15.280.1012", "tanim": "Makina alçısı ile tavanlara 15 mm kalınlığında tek kat alçı sıva yapılması", "birim": "m²", "birim_fiyat": 436.43},
-    {"poz": "15.280.1011", "tanim": "Saten alçı kaplaması yapılması (ortalama 1 mm kalınlık)", "birim": "m²", "birim_fiyat": 129.91},
-    {"poz": "15.250.1111", "tanim": "2,5 cm kalınlığında 400 kg çimento dozlu şap yapılması", "birim": "m²", "birim_fiyat": 420.68},
-    {"poz": "15.200.1001", "tanim": "Bodrum perdelerinde su yalıtımı ve ısı yalıtımı üzerine HDPE esaslı drenaj ve koruma levhası temini ve döşenmesi (150≤basınç<200 kN/m²)", "birim": "m²", "birim_fiyat": 102.68},
-    {"poz": "15.341.1003", "tanim": "8 cm kalınlıkta EPS levhalar ile dış duvarlarda dıştan ısı yalıtımı ve üzerine ısı yalıtım sıvası yapılması (Mantolama)", "birim": "m²", "birim_fiyat": 977.73},
-    {"poz": "15.341.3003", "tanim": "8 cm kalınlıkta taşyünü levhalar ile dış duvarlarda dıştan ısı yalıtımı ve üzerine ısı yalıtım sıvası yapılması (Mantolama)", "birim": "m²", "birim_fiyat": 1219.94},
-    {"poz": "15.375.1003", "tanim": "(40 x 40 cm) I. kalite beyaz seramik yer karoları ile 3 mm derz aralıklı döşeme kaplaması yapılması (karo yapıştırıcısı ile)", "birim": "m²", "birim_fiyat": 626.60},
-    {"poz": "15.380.1005", "tanim": "(25 x 33 cm) veya (25 x 40 cm) I. kalite beyaz seramik duvar karoları ile 3 mm derz aralıklı duvar kaplaması yapılması (karo yapıştırıcısı ile)", "birim": "m²", "birim_fiyat": 644.90},
-    {"poz": "15.385.1008", "tanim": "(60 x 60 cm) I. kalite beyaz sırlı porselen karo ile 3 mm derz aralıklı döşeme kaplaması yapılması (karo yapıştırıcısı ile)", "birim": "m²", "birim_fiyat": 820.21},
-    {"poz": "15.540.1517", "tanim": "Yeni sıva yüzeylere macun ve astar uygulanarak iki kat su bazlı silikonlu mat iç cephe boyası yapılması (iç cephe)", "birim": "m²", "birim_fiyat": 348.18},
-    {"poz": "15.540.1601", "tanim": "Brüt beton, sıvalı veya eski boyalı yüzeylere astar uygulanarak akrilik kopolimer emülsiyon esaslı dış cephe boyası yapılması (dış cephe)", "birim": "m²", "birim_fiyat": 336.00},
+    {"poz": "15.120.1101", "kategori": "Hafriyat", "tanim": "Makine ile her derinlik ve her genişlikte yumuşak ve sert toprak kazılması (Derin kazı)", "birim": "m³", "birim_fiyat": 64.01},
+    {"poz": "15.150.1001", "kategori": "Betonarme", "tanim": "C 8/10 basınç dayanım sınıfında gri renkte normal hazır beton dökülmesi (beton nakli dahil) — grobeton", "birim": "m³", "birim_fiyat": 2811.70},
+    {"poz": "15.150.1004", "kategori": "Betonarme", "tanim": "C 20/25 basınç dayanım sınıfında gri renkte normal hazır beton dökülmesi (beton nakli dahil)", "birim": "m³", "birim_fiyat": 3236.64},
+    {"poz": "15.150.1005", "kategori": "Betonarme", "tanim": "C 25/30 basınç dayanım sınıfında gri renkte normal hazır beton dökülmesi (beton nakli dahil)", "birim": "m³", "birim_fiyat": 3369.45},
+    {"poz": "15.150.1006", "kategori": "Betonarme", "tanim": "C 30/37 basınç dayanım sınıfında gri renkte normal hazır beton dökülmesi (beton nakli dahil)", "birim": "m³", "birim_fiyat": 3502.26},
+    {"poz": "15.160.1003", "kategori": "Betonarme", "tanim": "Ø 8–12 mm nervürlü beton çelik çubuğu; kesilmesi, bükülmesi ve yerine konulması", "birim": "Ton", "birim_fiyat": 44286.24},
+    {"poz": "15.160.1004", "kategori": "Betonarme", "tanim": "Ø 14–28 mm nervürlü beton çelik çubuğu; kesilmesi, bükülmesi ve yerine konulması", "birim": "Ton", "birim_fiyat": 42626.98},
+    {"poz": "15.180.1003", "kategori": "Betonarme", "tanim": "Plywood ile düz yüzeyli betonarme kalıbı yapılması", "birim": "m²", "birim_fiyat": 957.59},
+    {"poz": "15.220.1123", "kategori": "Duvar", "tanim": "175 mm düşey delikli tuğla ile duvar yapılması (W Sınıfı)", "birim": "m²", "birim_fiyat": 1026.88, "metraj_kurali": "duvar_alan"},
+    {"poz": "15.230.1005", "kategori": "Duvar", "tanim": "17,5 cm taşıyıcı olmayan bimsbeton duvar blokları ile duvar yapılması", "birim": "m²", "birim_fiyat": 653.45, "metraj_kurali": "duvar_alan"},
+    {"poz": "15.230.1006", "kategori": "Duvar", "tanim": "19 cm taşıyıcı olmayan bimsbeton duvar blokları ile duvar yapılması", "birim": "m²", "birim_fiyat": 687.34, "metraj_kurali": "duvar_alan"},
+    {"poz": "15.275.1116", "kategori": "Sıva", "tanim": "250 kg çimento dozlu harç ile kaba sıva yapılması", "birim": "m²", "birim_fiyat": 413.69, "metraj_kurali": "ic_yuzey"},
+    {"poz": "15.280.1013", "kategori": "Sıva", "tanim": "Makina alçısı ile duvarlara 20 mm tek kat alçı sıva yapılması", "birim": "m²", "birim_fiyat": 470.39, "metraj_kurali": "ic_yuzey"},
+    {"poz": "15.280.1012", "kategori": "Sıva", "tanim": "Makina alçısı ile tavanlara 15 mm tek kat alçı sıva yapılması", "birim": "m²", "birim_fiyat": 436.43},
+    {"poz": "15.280.1011", "kategori": "Sıva", "tanim": "Saten alçı kaplaması yapılması (ortalama 1 mm)", "birim": "m²", "birim_fiyat": 129.91, "metraj_kurali": "ic_yuzey"},
+    {"poz": "15.250.1111", "kategori": "Şap", "tanim": "2,5 cm kalınlığında 400 kg çimento dozlu şap yapılması", "birim": "m²", "birim_fiyat": 420.68},
+    {"poz": "15.200.1001", "kategori": "Yalıtım", "tanim": "Bodrum perdelerinde su/ısı yalıtımı üzerine HDPE drenaj levhası (150≤basınç<200 kN/m²)", "birim": "m²", "birim_fiyat": 102.68},
+    {"poz": "15.341.1003", "kategori": "Yalıtım", "tanim": "8 cm EPS ile dıştan ısı yalıtımı ve ısı yalıtım sıvası (Mantolama)", "birim": "m²", "birim_fiyat": 977.73, "metraj_kurali": "dis_cephe"},
+    {"poz": "15.341.3003", "kategori": "Yalıtım", "tanim": "8 cm taşyünü ile dıştan ısı yalıtımı ve ısı yalıtım sıvası (Mantolama)", "birim": "m²", "birim_fiyat": 1219.94, "metraj_kurali": "dis_cephe"},
+    {"poz": "15.375.1003", "kategori": "Kaplama", "tanim": "(40×40 cm) I. kalite beyaz seramik yer karosu, 3 mm derz (karo yapıştırıcısı ile)", "birim": "m²", "birim_fiyat": 626.60},
+    {"poz": "15.380.1005", "kategori": "Kaplama", "tanim": "(25×33 / 25×40 cm) I. kalite beyaz seramik duvar karosu, 3 mm derz", "birim": "m²", "birim_fiyat": 644.90, "metraj_kurali": "ic_yuzey"},
+    {"poz": "15.385.1008", "kategori": "Kaplama", "tanim": "(60×60 cm) I. kalite beyaz sırlı porselen karo döşemesi, 3 mm derz", "birim": "m²", "birim_fiyat": 820.21},
+    {"poz": "15.540.1517", "kategori": "Boya", "tanim": "Yeni sıva yüzeylere macun+astar, iki kat su bazlı silikonlu mat iç cephe boyası", "birim": "m²", "birim_fiyat": 348.18, "metraj_kurali": "ic_yuzey"},
+    {"poz": "15.540.1601", "kategori": "Boya", "tanim": "Astar uygulanarak akrilik kopolimer emülsiyon esaslı dış cephe boyası", "birim": "m²", "birim_fiyat": 336.00, "metraj_kurali": "dis_cephe"},
 )
 
 
@@ -838,7 +839,9 @@ def _format_tl(x: float) -> str:
     return s.replace(",", "\u00a0").replace(".", ",").replace("\u00a0", ".")
 
 
-# İş Kalemleri tablosunun sütun adları (tek yerde tanımlı).
+# Keşif / yaklaşık maliyet tablosu sütun adları.
+POZ_COL_SIRA = "Sıra"
+POZ_COL_KATEGORI = "Kategori"
 POZ_COL_POZ = "Poz No"
 POZ_COL_TANIM = "İş Kalemi (Tanım)"
 POZ_COL_BIRIM = "Birim"
@@ -847,11 +850,36 @@ POZ_COL_MIKTAR = "Miktar"
 POZ_COL_TUTAR = "Tutar (₺)"
 
 
+def _kesif_parametreleri() -> dict[str, float]:
+    return {
+        "ic_yuzey_katsayi": float(st.session_state.get("kesif_ic_yuzey_katsayi", 2.0)),
+        "dis_cephe_oran": float(st.session_state.get("kesif_dis_cephe_oran", 0.5)),
+    }
+
+
+def _metraj_miktari(kural: str | None, metrics: dict, params: dict[str, float]) -> float | None:
+    """DXF metriklerinden poz metraj kuralına göre miktar üretir."""
+    if not kural or not metrics:
+        return None
+    alan = float(metrics.get("toplam_alan_m2", 0.0))
+    if alan <= 0.0:
+        return None
+    if kural == "duvar_alan":
+        return round(alan, 2)
+    if kural == "ic_yuzey":
+        return round(alan * params["ic_yuzey_katsayi"], 2)
+    if kural == "dis_cephe":
+        return round(alan * params["dis_cephe_oran"], 2)
+    return None
+
+
 def _bos_poz_tablosu() -> pd.DataFrame:
-    """Bayındırlık pozlarından, miktarı 0 olan başlangıç metraj tablosu."""
-    return pd.DataFrame(
-        [
+    rows: list[dict] = []
+    for i, p in enumerate(BAYINDIRLIK_POZLARI, start=1):
+        rows.append(
             {
+                POZ_COL_SIRA: i,
+                POZ_COL_KATEGORI: p["kategori"],
                 POZ_COL_POZ: p["poz"],
                 POZ_COL_TANIM: p["tanim"],
                 POZ_COL_BIRIM: p["birim"],
@@ -859,28 +887,162 @@ def _bos_poz_tablosu() -> pd.DataFrame:
                 POZ_COL_MIKTAR: 0.0,
                 POZ_COL_TUTAR: 0.0,
             }
-            for p in BAYINDIRLIK_POZLARI
-        ]
+        )
+    return pd.DataFrame(rows)
+
+
+def dxf_metrajini_kesfe_aktar(metrics: dict) -> pd.DataFrame:
+    """DXF duvar metrajını ilgili pozların miktar sütununa yazar (mevcut satırlar korunur)."""
+    params = _kesif_parametreleri()
+    df = st.session_state.get("is_kalemleri_df")
+    if not isinstance(df, pd.DataFrame) or df.empty:
+        df = _bos_poz_tablosu()
+    else:
+        df = df.copy()
+
+    poz_to_idx = {str(row[POZ_COL_POZ]): idx for idx, row in df.iterrows()}
+    for p in BAYINDIRLIK_POZLARI:
+        kural = p.get("metraj_kurali")
+        if not kural:
+            continue
+        miktar = _metraj_miktari(kural, metrics, params)
+        if miktar is None:
+            continue
+        idx = poz_to_idx.get(p["poz"])
+        if idx is not None:
+            df.at[idx, POZ_COL_MIKTAR] = miktar
+
+    df[POZ_COL_TUTAR] = (
+        pd.to_numeric(df[POZ_COL_MIKTAR], errors="coerce").fillna(0.0)
+        * pd.to_numeric(df[POZ_COL_FIYAT], errors="coerce").fillna(0.0)
+    ).round(2)
+    return df
+
+
+def kategori_ozeti_df(kesif_df: pd.DataFrame) -> pd.DataFrame:
+    """Kategori bazında keşif tutar özeti."""
+    tmp = kesif_df.copy()
+    tmp[POZ_COL_TUTAR] = pd.to_numeric(tmp[POZ_COL_TUTAR], errors="coerce").fillna(0.0)
+    ozet = (
+        tmp.groupby(POZ_COL_KATEGORI, as_index=False)[POZ_COL_TUTAR]
+        .sum()
+        .rename(columns={POZ_COL_TUTAR: "Tutar (₺)"})
     )
+    ozet = ozet.sort_values("Tutar (₺)", ascending=False)
+    return ozet
 
 
-def render_is_kalemleri_paneli() -> None:
+def hesapla_yaklasik_maliyet(kesif_df: pd.DataFrame, kdv_orani: float = YAKLASIK_MALIYET_KDV_ORANI) -> dict[str, float]:
+    """4734 KİK uyarınca yaklaşık maliyet = keşif toplamı (KDV hariç)."""
+    kesif_toplam = float(
+        pd.to_numeric(kesif_df[POZ_COL_TUTAR], errors="coerce").fillna(0.0).sum()
+    )
+    kdv_tutar = round(kesif_toplam * kdv_orani, 2)
+    return {
+        "kesif_toplam_kdv_haric": round(kesif_toplam, 2),
+        "kdv_orani": kdv_orani,
+        "kdv_tutar": kdv_tutar,
+        "genel_toplam_kdv_dahil": round(kesif_toplam + kdv_tutar, 2),
+    }
+
+
+def build_yaklasik_maliyet_excel(
+    kesif_df: pd.DataFrame,
+    ozet: dict[str, float],
+    kategori_df: pd.DataFrame,
+) -> bytes:
+    """İhale yaklaşık maliyet cetveli: Özet + Kategori + Keşif sayfaları."""
+    buffer = io.BytesIO()
+    proje = str(st.session_state.get("proje_adi", "") or "—")
+    idare = str(st.session_state.get("idare_adi", "") or "—")
+    kesif_tarihi = str(st.session_state.get("kesif_tarihi", "") or "—")
+
+    with pd.ExcelWriter(buffer, engine="xlsxwriter") as writer:
+        wb = writer.book
+        hdr = wb.add_format({"bold": True, "bg_color": "#0f766e", "font_color": "#ffffff"})
+        money = wb.add_format({"num_format": "#,##0.00"})
+        bold = wb.add_format({"bold": True})
+
+        # --- Özet sayfası ---
+        ws = wb.add_worksheet("Yaklasik_Maliyet_Ozeti")
+        writer.sheets["Yaklasik_Maliyet_Ozeti"] = ws
+        ws.write(0, 0, "YAKLAŞIK MALİYET HESAP CETVELİ", bold)
+        ws.write(2, 0, "Proje Adı")
+        ws.write(2, 1, proje)
+        ws.write(3, 0, "İdare")
+        ws.write(3, 1, idare)
+        ws.write(4, 0, "Keşif Tarihi")
+        ws.write(4, 1, kesif_tarihi)
+        ws.write(5, 0, "Birim Fiyat Kaynağı")
+        ws.write(5, 1, BAYINDIRLIK_FIYAT_KAYNAGI)
+        ws.write(7, 0, "Kategori")
+        ws.write(7, 1, "Tutar (₺)", hdr)
+        row = 8
+        for _, r in kategori_df.iterrows():
+            ws.write(row, 0, r["Kategori"])
+            ws.write_number(row, 1, float(r["Tutar (₺)"]), money)
+            row += 1
+        row += 1
+        ws.write(row, 0, "YAKLAŞIK MALİYET (KDV hariç)", bold)
+        ws.write_number(row, 1, ozet["kesif_toplam_kdv_haric"], money)
+        row += 1
+        ws.write(row, 0, f"KDV (%{int(ozet['kdv_orani'] * 100)}) — bilgi amaçlı")
+        ws.write_number(row, 1, ozet["kdv_tutar"], money)
+        row += 1
+        ws.write(row, 0, "Genel Toplam (KDV dahil) — bilgi amaçlı", bold)
+        ws.write_number(row, 1, ozet["genel_toplam_kdv_dahil"], money)
+        row += 2
+        ws.write(
+            row,
+            0,
+            "Not: ÇŞB birim fiyatları yüklenici kârı + genel gider dahildir; ayrıca %25 eklenmez. "
+            "Yaklaşık maliyet 4734 KİK Madde 9 uyarınca KDV hariçtir.",
+        )
+
+        kategori_df.to_excel(writer, index=False, sheet_name="Kategori_Ozeti")
+        export_kesif = kesif_df.copy()
+        export_kesif = export_kesif[
+            pd.to_numeric(export_kesif[POZ_COL_MIKTAR], errors="coerce").fillna(0.0) > 0
+        ]
+        if export_kesif.empty:
+            export_kesif = kesif_df
+        export_kesif.to_excel(writer, index=False, sheet_name="Kesif")
+
+    return buffer.getvalue()
+
+
+def render_yaklasik_maliyet_paneli() -> None:
+    """Yapı işleri keşif tablosu + yaklaşık maliyet özeti (4734 KİK uyumlu)."""
+    st.markdown("### 📋 Keşif ve Yaklaşık Maliyet")
     st.caption(
-        f"Poz numaraları ve birim fiyatları kaynağı: **{BAYINDIRLIK_FIYAT_KAYNAGI}** "
-        "(₺, KDV hariç). Fiyatlar dönemsel güncellenir; resmî güncel liste için yfk.csb.gov.tr. "
-        "**Miktar** sütununu düzenleyerek tutarları ve toplam keşif bedelini hesaplayabilirsiniz."
+        f"**Birim fiyat kaynağı:** {BAYINDIRLIK_FIYAT_KAYNAGI}. "
+        "Fiyatlar yüklenici kârı + genel gider **dahil**, KDV **hariç**tir (ayrıca %25 eklenmez). "
+        "Yaklaşık maliyet = Σ(Miktar × Birim Fiyat), **KDV hariç** (4734 KİK Md. 9)."
     )
 
     metrics = st.session_state.get("dxf_last_metrics")
-    if metrics:
-        st.info(
-            "DXF analizi referansı — Aks uzunluğu: "
-            f"**{float(metrics.get('aks_uzunluk_m', 0.0)):.2f} m**, "
-            f"Duvar alanı: **{float(metrics.get('toplam_alan_m2', 0.0)):.2f} m²**. "
-            "Duvar/sıva/boya pozlarının miktarını girerken bu değerleri kullanabilirsiniz."
-        )
+    params = _kesif_parametreleri()
 
-    # Poz kümesi değiştiyse veya tablo yoksa yeniden oluştur (kullanıcı miktarları korunur).
+    col_a, col_b = st.columns([3, 1])
+    with col_a:
+        if metrics:
+            st.info(
+                f"**DXF metrajı:** Aks uzunluğu **{float(metrics.get('aks_uzunluk_m', 0)):.2f} m**, "
+                f"duvar alanı **{float(metrics.get('toplam_alan_m2', 0)):.2f} m²**. "
+                f"İç yüzey katsayısı **{params['ic_yuzey_katsayi']:.1f}**, "
+                f"dış cephe oranı **{params['dis_cephe_oran']:.0%}**."
+            )
+        else:
+            st.warning(
+                "DXF analizi henüz yapılmadı. **DUVAR** sekmesinden analiz başlatın; ardından "
+                "«DXF metrajını keşfe aktar» ile duvar/sıva/boya poz miktarları otomatik dolar."
+            )
+    with col_b:
+        if metrics and st.button("📥 DXF metrajını keşfe aktar", type="primary", width="stretch"):
+            st.session_state["is_kalemleri_df"] = dxf_metrajini_kesfe_aktar(metrics)
+            st.success("DXF metrajı keşif tablosuna aktarıldı.")
+            st.rerun()
+
     poz_imzasi = tuple(p["poz"] for p in BAYINDIRLIK_POZLARI)
     if (
         st.session_state.get("_poz_imzasi") != poz_imzasi
@@ -889,53 +1051,77 @@ def render_is_kalemleri_paneli() -> None:
         st.session_state["is_kalemleri_df"] = _bos_poz_tablosu()
         st.session_state["_poz_imzasi"] = poz_imzasi
 
-    # Depolanan miktarlardan Tutar'ı (Miktar × Birim Fiyat) her çalışmada yeniden hesapla.
     df = st.session_state["is_kalemleri_df"].copy()
     df[POZ_COL_MIKTAR] = pd.to_numeric(df[POZ_COL_MIKTAR], errors="coerce").fillna(0.0)
     df[POZ_COL_TUTAR] = (df[POZ_COL_MIKTAR] * df[POZ_COL_FIYAT]).round(2)
 
-    edited = st.data_editor(
-        df,
-        width="stretch",
-        hide_index=True,
-        num_rows="fixed",
-        key="is_kalemleri_editor",
-        column_config={
-            POZ_COL_POZ: st.column_config.TextColumn(POZ_COL_POZ, disabled=True, width="small"),
-            POZ_COL_TANIM: st.column_config.TextColumn(POZ_COL_TANIM, disabled=True, width="large"),
-            POZ_COL_BIRIM: st.column_config.TextColumn(POZ_COL_BIRIM, disabled=True, width="small"),
-            POZ_COL_FIYAT: st.column_config.NumberColumn(POZ_COL_FIYAT, disabled=True, format="%.2f"),
-            POZ_COL_MIKTAR: st.column_config.NumberColumn(
-                POZ_COL_MIKTAR, min_value=0.0, step=1.0, format="%.2f",
-                help="İmalat miktarını girin (poz birimine göre m², m³, m, Ton vb.).",
-            ),
-            POZ_COL_TUTAR: st.column_config.NumberColumn(
-                POZ_COL_TUTAR, disabled=True, format="%.2f",
-                help="Otomatik hesaplanır: Miktar × Birim Fiyat.",
-            ),
-        },
-    )
+    tab_kesif, tab_ozet = st.tabs(["Keşif Tablosu", "Yaklaşık Maliyet Özeti"])
 
-    edited_df = pd.DataFrame(edited)
-    edited_df[POZ_COL_MIKTAR] = (
-        pd.to_numeric(edited_df[POZ_COL_MIKTAR], errors="coerce").fillna(0.0)
-    )
-    edited_df[POZ_COL_TUTAR] = (edited_df[POZ_COL_MIKTAR] * edited_df[POZ_COL_FIYAT]).round(2)
-    miktar_degisti = not edited_df[POZ_COL_MIKTAR].round(6).equals(
-        df[POZ_COL_MIKTAR].round(6)
-    )
-    st.session_state["is_kalemleri_df"] = edited_df
-    if miktar_degisti:
-        # Satır bazındaki Tutar sütununu anında güncellemek için tabloyu yeniden çiz.
-        st.rerun()
+    with tab_kesif:
+        edited = st.data_editor(
+            df,
+            width="stretch",
+            hide_index=True,
+            num_rows="fixed",
+            key="is_kalemleri_editor",
+            column_config={
+                POZ_COL_SIRA: st.column_config.NumberColumn(POZ_COL_SIRA, disabled=True, width="small"),
+                POZ_COL_KATEGORI: st.column_config.TextColumn(POZ_COL_KATEGORI, disabled=True, width="small"),
+                POZ_COL_POZ: st.column_config.TextColumn(POZ_COL_POZ, disabled=True, width="small"),
+                POZ_COL_TANIM: st.column_config.TextColumn(POZ_COL_TANIM, disabled=True, width="large"),
+                POZ_COL_BIRIM: st.column_config.TextColumn(POZ_COL_BIRIM, disabled=True, width="small"),
+                POZ_COL_FIYAT: st.column_config.NumberColumn(POZ_COL_FIYAT, disabled=True, format="%.2f"),
+                POZ_COL_MIKTAR: st.column_config.NumberColumn(
+                    POZ_COL_MIKTAR, min_value=0.0, step=1.0, format="%.2f",
+                    help="Keşif miktarı (poz birimine göre).",
+                ),
+                POZ_COL_TUTAR: st.column_config.NumberColumn(POZ_COL_TUTAR, disabled=True, format="%.2f"),
+            },
+        )
+        edited_df = pd.DataFrame(edited)
+        edited_df[POZ_COL_MIKTAR] = pd.to_numeric(edited_df[POZ_COL_MIKTAR], errors="coerce").fillna(0.0)
+        edited_df[POZ_COL_TUTAR] = (edited_df[POZ_COL_MIKTAR] * edited_df[POZ_COL_FIYAT]).round(2)
+        miktar_degisti = not edited_df[POZ_COL_MIKTAR].round(6).equals(df[POZ_COL_MIKTAR].round(6))
+        st.session_state["is_kalemleri_df"] = edited_df
+        if miktar_degisti:
+            st.rerun()
 
-    toplam = float(edited_df[POZ_COL_TUTAR].sum())
-    st.metric("Toplam Keşif Bedeli (KDV hariç)", f"{_format_tl(toplam)} ₺")
+    with tab_ozet:
+        kesif_df = st.session_state["is_kalemleri_df"]
+        ozet = hesapla_yaklasik_maliyet(kesif_df)
+        kat_df = kategori_ozeti_df(kesif_df)
+
+        st.markdown("#### Kategori Özeti")
+        st.dataframe(kat_df, width="stretch", hide_index=True)
+
+        st.divider()
+        st.markdown("#### Yaklaşık Maliyet Hesap Cetveli")
+        c1, c2, c3 = st.columns(3)
+        c1.metric(
+            "Yaklaşık Maliyet (KDV hariç)",
+            f"{_format_tl(ozet['kesif_toplam_kdv_haric'])} ₺",
+            help="4734 KİK Md. 9 — ihale yaklaşık maliyet bedeli",
+        )
+        c2.metric(
+            f"KDV (%{int(ozet['kdv_orani'] * 100)}) — bilgi",
+            f"{_format_tl(ozet['kdv_tutar'])} ₺",
+        )
+        c3.metric(
+            "Genel Toplam (KDV dahil) — bilgi",
+            f"{_format_tl(ozet['genel_toplam_kdv_dahil'])} ₺",
+        )
+        st.caption(
+            "İhale dokümanında yaklaşık maliyet **KDV hariç** gösterilir; KDV ayrı satırda bilgi amaçlıdır."
+        )
+
+    kesif_df = st.session_state["is_kalemleri_df"]
+    ozet = hesapla_yaklasik_maliyet(kesif_df)
+    kat_df = kategori_ozeti_df(kesif_df)
 
     st.download_button(
-        label="📊 Metrajı Excel olarak indir",
-        data=build_excel_bytes(edited_df.to_dict("records")),
-        file_name=f"bayindirlik_metraj_{int(time.time())}.xlsx",
+        label="📥 Yaklaşık Maliyet Cetveli (Excel)",
+        data=build_yaklasik_maliyet_excel(kesif_df, ozet, kat_df),
+        file_name=f"yaklasik_maliyet_{int(time.time())}.xlsx",
         mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         width="stretch",
     )
@@ -1317,6 +1503,34 @@ with st.sidebar:
     )
 
     st.divider()
+
+    with st.expander("📋 Proje / İhale Bilgileri"):
+        st.text_input("Proje Adı", key="proje_adi", placeholder="Örn: Konut İnşaatı")
+        st.text_input("İdare", key="idare_adi", placeholder="Örn: … Belediyesi")
+        if "kesif_tarihi" not in st.session_state:
+            st.session_state.kesif_tarihi = date.today().isoformat()
+        st.text_input("Keşif Tarihi", key="kesif_tarihi")
+        st.caption(f"Birim fiyat dönemi: **{BAYINDIRLIK_FIYAT_KAYNAGI}**")
+
+    with st.expander("⚙️ Keşif Parametreleri"):
+        st.number_input(
+            "İç yüzey katsayısı (sıva/boya)",
+            key="kesif_ic_yuzey_katsayi",
+            value=2.0,
+            min_value=1.0,
+            step=0.5,
+            help="Duvar alanı × katsayı = iç yüzey metrajı (iki yüz için 2).",
+        )
+        st.number_input(
+            "Dış cephe oranı (mantolama/dış boya)",
+            key="kesif_dis_cephe_oran",
+            value=0.5,
+            min_value=0.0,
+            max_value=1.0,
+            step=0.05,
+            help="Toplam duvar alanının dış cepheye düşen oranı.",
+        )
+
     if has_credits:
         # iOS / Safari dosya seçicide .dxf bazen gri kalıyor; bu yüzden tür filtresini kaldırıp
         # uzantı kontrolünü analiz butonunda yapıyoruz.
@@ -1383,8 +1597,8 @@ st.title("İnşaat Metraj Analiz Paneli")
 
 # Üst sekmeler: DUVAR (DXF), ardından üç YAPI sekmesi (İnşaat / Mekanik / Elektrik).
 with st.container(key="metraj_root_tabs"):
-    tab_dxf, tab_yapi_insaat, tab_yapi_mekanik, tab_yapi_elektrik = st.tabs(
-        ["DUVAR", "YAPI İŞLERİ İNŞAAT", "YAPI İŞLERİ MEKANİK", "YAPI İŞLERİ ELEKTRİK"]
+    tab_dxf, tab_yaklasik, tab_yapi_mekanik, tab_yapi_elektrik = st.tabs(
+        ["DUVAR", "YAKLAŞIK MALİYET", "YAPI İŞLERİ MEKANİK", "YAPI İŞLERİ ELEKTRİK"]
     )
     with tab_dxf:
         katman_secimi = str(st.session_state.get("dxf_hedef_katman", "DUVAR")).strip()
@@ -1437,8 +1651,8 @@ with st.container(key="metraj_root_tabs"):
             )
         render_dxf_outcome()
 
-    with tab_yapi_insaat:
-        render_is_kalemleri_paneli()
+    with tab_yaklasik:
+        render_yaklasik_maliyet_paneli()
 
     with tab_yapi_mekanik:
         st.info("YAPI İŞLERİ MEKANİK — Bu bölüm yakında eklenecek.")
