@@ -850,6 +850,21 @@ POZ_COL_MIKTAR = "Miktar"
 POZ_COL_TUTAR = "Tutar (₺)"
 
 
+def _poz_lookup() -> dict[str, dict]:
+    return {p["poz"]: p for p in BAYINDIRLIK_POZLARI}
+
+
+def _enrich_kesif_df(df: pd.DataFrame) -> pd.DataFrame:
+    """data_editor dönüşünde kaybolabilen Kategori/Sıra sütunlarını poz no ile geri yükler."""
+    out = df.copy()
+    lookup = _poz_lookup()
+    if POZ_COL_KATEGORI not in out.columns:
+        out[POZ_COL_KATEGORI] = out[POZ_COL_POZ].map(lambda p: lookup.get(str(p), {}).get("kategori", ""))
+    if POZ_COL_SIRA not in out.columns:
+        out[POZ_COL_SIRA] = list(range(1, len(out) + 1))
+    return out
+
+
 def _kesif_parametreleri() -> dict[str, float]:
     return {
         "ic_yuzey_katsayi": float(st.session_state.get("kesif_ic_yuzey_katsayi", 2.0)),
@@ -1078,7 +1093,7 @@ def render_yaklasik_maliyet_paneli() -> None:
                 POZ_COL_TUTAR: st.column_config.NumberColumn(POZ_COL_TUTAR, disabled=True, format="%.2f"),
             },
         )
-        edited_df = pd.DataFrame(edited)
+        edited_df = _enrich_kesif_df(pd.DataFrame(edited))
         edited_df[POZ_COL_MIKTAR] = pd.to_numeric(edited_df[POZ_COL_MIKTAR], errors="coerce").fillna(0.0)
         edited_df[POZ_COL_TUTAR] = (edited_df[POZ_COL_MIKTAR] * edited_df[POZ_COL_FIYAT]).round(2)
         miktar_degisti = not edited_df[POZ_COL_MIKTAR].round(6).equals(df[POZ_COL_MIKTAR].round(6))
@@ -1087,7 +1102,7 @@ def render_yaklasik_maliyet_paneli() -> None:
             st.rerun()
 
     with tab_ozet:
-        kesif_df = st.session_state["is_kalemleri_df"]
+        kesif_df = _enrich_kesif_df(st.session_state["is_kalemleri_df"])
         ozet = hesapla_yaklasik_maliyet(kesif_df)
         kat_df = kategori_ozeti_df(kesif_df)
 
@@ -1114,7 +1129,7 @@ def render_yaklasik_maliyet_paneli() -> None:
             "İhale dokümanında yaklaşık maliyet **KDV hariç** gösterilir; KDV ayrı satırda bilgi amaçlıdır."
         )
 
-    kesif_df = st.session_state["is_kalemleri_df"]
+    kesif_df = _enrich_kesif_df(st.session_state["is_kalemleri_df"])
     ozet = hesapla_yaklasik_maliyet(kesif_df)
     kat_df = kategori_ozeti_df(kesif_df)
 
