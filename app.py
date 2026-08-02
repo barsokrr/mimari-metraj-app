@@ -1060,6 +1060,59 @@ def render_analysis_results(
     return {"aks_uzunluk_m": float(aks_uzunluk), "toplam_alan_m2": float(toplam_alan)}
 
 
+def _set_dxf_outcome(outcome: dict) -> None:
+    """Analiz sonucunu oturuma yazar; önceki figürü sızıntı olmadan kapatır."""
+    prev = st.session_state.get("dxf_outcome")
+    if (
+        isinstance(prev, dict)
+        and prev.get("fig") is not None
+        and prev.get("fig") is not outcome.get("fig")
+    ):
+        try:
+            plt.close(prev["fig"])
+        except Exception:
+            pass
+    st.session_state["dxf_outcome"] = outcome
+
+
+def _clear_dxf_outcome() -> None:
+    prev = st.session_state.pop("dxf_outcome", None)
+    if isinstance(prev, dict) and prev.get("fig") is not None:
+        try:
+            plt.close(prev["fig"])
+        except Exception:
+            pass
+    st.session_state.pop("dxf_last_metrics", None)
+
+
+def render_dxf_outcome() -> None:
+    """Son analiz sonucunu (hata / eşleşme yok / başarı) yeniden çizimlerde de gösterir.
+
+    Sonucun oturumda saklanması sayesinde kredi düşümünden sonra ``st.rerun`` ile
+    kenar çubuğu güncellenirken analiz çıktısı ekranda kalır.
+    """
+    outcome = st.session_state.get("dxf_outcome")
+    if not isinstance(outcome, dict):
+        return
+    kind = outcome.get("kind")
+    if kind == "error":
+        st.error(outcome.get("message", "Bilinmeyen bir hata oluştu."))
+        return
+    fig = outcome.get("fig")
+    if fig is None:
+        return
+    metrics = render_analysis_results(
+        fig,
+        float(outcome.get("total_length", 0.0)),
+        outcome.get("birim", "cm"),
+        float(outcome.get("kat", 2.85)),
+        outcome.get("hedef", ""),
+        outcome.get("layer_hints"),
+    )
+    if kind == "ok":
+        st.session_state["dxf_last_metrics"] = metrics
+
+
 class DxfAnalizHatasi(Exception):
     """Kullanıcıya doğrudan gösterilebilecek, anlaşılır DXF analiz hatası."""
 
@@ -1371,6 +1424,7 @@ with st.sidebar:
                 st.session_state.logged_in = False
                 st.session_state.user_email = ""
                 _invalidate_sidebar_user_cache()
+                _clear_dxf_outcome()
                 st.success("Hesabınız silindi.")
                 st.rerun()
             except Exception as e:
@@ -1380,6 +1434,7 @@ with st.sidebar:
                 st.session_state.logged_in = False
                 st.session_state.user_email = ""
                 _invalidate_sidebar_user_cache()
+                _clear_dxf_outcome()
                 st.warning(
                     "Veritabanına erişilemediği için yerel oturum hesabı silindi. "
                     f"Ayrıntı: {e!s}"
@@ -1390,6 +1445,7 @@ with st.sidebar:
         st.session_state.logged_in = False
         st.session_state.user_email = ""
         _invalidate_sidebar_user_cache()
+        _clear_dxf_outcome()
         st.rerun()
 
 st.title("İnşaat Metraj Analiz Paneli")
@@ -1402,45 +1458,53 @@ with st.container(key="metraj_root_tabs"):
     with tab_dxf:
         katman_secimi = str(st.session_state.get("dxf_hedef_katman", "DUVAR")).strip()
 
-        if uploaded:
-            if st.button("📥 Analizi Başlat (1 Bilet)", type="primary"):
-                fig = None
-                try:
-                    dogrula_yuklenen_dosya(getattr(uploaded, "name", ""), uploaded.getvalue())
-                    with st.spinner("DXF işleniyor; büyük dosyalarda birkaç dakika sürebilir…"):
-                        fig, total_length, hedef_katman, layer_hints = compute_dxf_metrics(
-                            uploaded.getvalue(),
-                            katman_secimi,
-                        )
-                except DxfAnalizHatasi as e:
-                    # Bilinen/anlaşılır hata: kredi düşme.
-                    st.error(str(e))
-                except Exception as e:  # noqa: BLE001 - beklenmeyen hata; kredi düşme.
-                    logging.exception("DXF analizinde beklenmeyen hata")
-                    st.error(f"DXF işlenirken beklenmeyen bir hata oluştu: {e}")
+        if uploaded and st.button("📥 Analizi Başlat (1 Bilet)", type="primary"):
+            fig = None
+            try:
+                dogrula_yuklenen_dosya(getattr(uploaded, "name", ""), uploaded.getvalue())
+                with st.spinner("DXF işleniyor; büyük dosyalarda birkaç dakika sürebilir…"):
+                    fig, total_length, hedef_katman, layer_hints = compute_dxf_metrics(
+                        uploaded.getvalue(),
+                        katman_secimi,
+                    )
+            except DxfAnalizHatasi as e:
+                # Bilinen/anlaşılır hata: kredi düşme.
+                _set_dxf_outcome({"kind": "error", "message": str(e)})
+            except Exception as e:  # noqa: BLE001 - beklenmeyen hata; kredi düşme.
+                logging.exception("DXF analizinde beklenmeyen hata")
+                _set_dxf_outcome(
+                    {"kind": "error", "message": f"DXF işlenirken beklenmeyen bir hata oluştu: {e}"}
+                )
+            else:
+                ortak = {
+                    "fig": fig,
+                    "total_length": total_length,
+                    "birim": birim,
+                    "kat": kat_yuksekligi,
+                    "hedef": hedef_katman,
+                    "layer_hints": layer_hints,
+                }
+                if total_length <= 0.0:
+                    # Eşleşen geometri yok: ücretsiz önizleme göster, kredi düşme.
+                    _set_dxf_outcome({"kind": "nomatch", **ortak})
+                elif IOS_APP_MODE or use_credit(st.session_state.user_email):
+                    _set_dxf_outcome({"kind": "ok", **ortak})
+                    _invalidate_sidebar_user_cache()
                 else:
-                    try:
-                        if total_length <= 0.0:
-                            # Eşleşen geometri yok: ücretsiz önizleme göster, kredi düşme.
-                            render_analysis_results(
-                                fig, total_length, birim, kat_yuksekligi, hedef_katman, layer_hints
-                            )
-                        elif IOS_APP_MODE or use_credit(st.session_state.user_email):
-                            metrics = render_analysis_results(
-                                fig, total_length, birim, kat_yuksekligi, hedef_katman, layer_hints
-                            )
-                            st.session_state["dxf_last_metrics"] = metrics
-                            _invalidate_sidebar_user_cache()
-                        else:
-                            st.error("Yetersiz analiz hakkı!")
-                    finally:
-                        if fig is not None:
-                            plt.close(fig)
-        else:
+                    if fig is not None:
+                        plt.close(fig)
+                    _set_dxf_outcome({"kind": "error", "message": "Yetersiz analiz hakkı!"})
+            # Kredi düşümü sonrası kenar çubuğu bakiyesini anında yansıtmak için yeniden çalıştır;
+            # sonuç oturumda saklandığından ekranda kalır.
+            st.rerun()
+
+        has_outcome = isinstance(st.session_state.get("dxf_outcome"), dict)
+        if not uploaded and not has_outcome:
             st.info(
                 f"Hoş geldiniz **{st.session_state.user_email}**. Analiz için kenar çubuğundan DXF yükleyin. "
                 "Dosya yüklendikten sonra analizi başlatabilirsiniz."
             )
+        render_dxf_outcome()
 
     with tab_yapi_insaat:
         render_is_kalemleri_paneli()
