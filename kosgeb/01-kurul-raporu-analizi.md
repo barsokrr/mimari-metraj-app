@@ -1,10 +1,12 @@
-# Kurul değerlendirme raporu — teşhis
+# Kurul değerlendirme raporu — teşhis (ürün dosyası 1515866)
 
 **Kaynak:** KOSGEB *İş Geliştirme Desteği Kurul Değerlendirme Raporu*, 15 Ağustos 2026  
 **Proje no:** 1515866  
 **Proje adı:** İleri Teknoloji Tabanlı Yazılım Geliştirme Projesi  
 **Başvuran:** Abdurrahman Barış Öker  
 **Ürün (bu depo):** Fi-le Mimarlık & Yazılım — *Duvar Metraj Pro* / inşaat metraj analizi (`com.filemimarlik.metrajpro`)
+
+Aynı gün ikinci rapor: proje **1584100** (*Yazılım Şirketi Kurumsal Kapasite ve İş Geliştirme Projesi*). Karşılaştırma ve “hangisini yeniden gönderin” kararı: [03-iki-basvuru-karsilastirma.md](03-iki-basvuru-karsilastirma.md). Bu belge 1515866 ürün dosyasının teşhisidir.
 
 Rapor, kurul üyelerinin *Kurul Değerlendirme Formu* puanlarını **aynı dönem başvurularının ortalamasıyla** karşılaştırır. “Öne çıkan yönler” = dönem ortalamasının üzeri; “İyileştirmeye açık alanlar” = dönem ortalamasının altı. Mutlak 100 üzerinden puan bu PDF’de yer almaz.
 
@@ -64,7 +66,9 @@ Kurul formu seçenekleri (Mayıs 2026 Ek-8) ile okuyun. Amaç, her maddede **en 
 **3.1** faaliyet alanı (NACE 62 ise **yazılım**) ile CV/ortaklık uyumu.  
 **3.2** proje konusu (DXF’ten metraj, keşif, mobil dağıtım) hakkında tecrübe.
 
-Kurul burada ortalamanın altında: yazılım NACE’si ile mimarlık özgeçmişi bağlanmamış **veya** yazılım kanıtı (canlı ürün, mağaza, depo, ekran görüntüsü) başvuruya işlenmemiş.
+Kurul 1515866’da her iki maddeyi de ortalamanın altında bırakmış: yazılım NACE’si ile mimarlık özgeçmişi bağlanmamış **veya** yazılım kanıtı (canlı ürün, mağaza, depo, ekran görüntüsü) ürün dosyasına işlenmemiş.
+
+Aynı gün 1584100’de **3.2 üstte, 3.1 altta**. Kurul “yazılım şirketi işini konu olarak biliyor” demiş, “faaliyet alanı tecrübesi belgelenmiş” dememiş. Ürün dosyasına 3.2 kanıtını (çalışan ürün + işletme) açık yazın; 3.1 için NACE 62 ile aynı kanıtı faaliyet alanı deneyimi olarak tekrar bağlayın.
 
 Yapılacaklar:
 

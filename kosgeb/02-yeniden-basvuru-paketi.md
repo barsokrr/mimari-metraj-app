@@ -1,6 +1,8 @@
 # Yeniden başvuru paketi — kopyalanacak metinler
 
-Aşağıdaki metinler proje **1515866** kurul geribildirimine göre, mevcut *Duvar Metraj Pro* ürününe bağlanarak yazılmıştır. Köşeli parantezleri sicil, mali tablo ve çağrı limitleriyle doldurun. Abartı cümleleri bilerek kısa tutulmuştur.
+Aşağıdaki metinler proje **1515866** kurul geribildirimine göre, mevcut *Duvar Metraj Pro* ürününe bağlanarak yazılmıştır. **1584100** (*kurumsal kapasite*) çerçevesini sonraki çağrıda tekrar etmeyin; o dosyada 3.16–3.23’ün tamamı dönem ortalamasının altına düştü. 1584100’den yalnızca 3.2 kanıtını (yazılım şirketi / ürün geliştirme tecrübesi) bu ürün dosyasına taşıyın.
+
+Köşeli parantezleri sicil, mali tablo ve çağrı limitleriyle doldurun. Abartı cümleleri bilerek kısa tutulmuştur.
 
 Canlı ürün (başvuru ve videoda kullanın): `https://mimari-metraj-app.streamlit.app`  
 Kurumsal site: `https://filemimarlik.com`  
@@ -123,9 +125,9 @@ Müşteri faydası (örnek, kendi birimlerinizle doldurun):
 
 Şablonu kendi CV’nizle doldurun; çelişki bırakmayın.
 
-**Faaliyet alanı tecrübesi (NACE 62 için yazılım):** Girişimci, Duvar Metraj Pro’nun çalışan sürümünü geliştirmiştir: DXF çözümleme, oturum/kredi, Excel çıktı, iOS/Android kabuk. Kanıt: canlı URL, mağaza paketi, kaynak depo, ekran görüntüleri (ek).
+**Faaliyet alanı tecrübesi (NACE 62 için yazılım):** Girişimci, Duvar Metraj Pro’nun çalışan sürümünü geliştirmiştir: DXF çözümleme, oturum/kredi, Excel çıktı, iOS/Android kabuk. Kanıt: canlı URL, mağaza paketi, kaynak depo, ekran görüntüleri (ek). 1584100 dosyasında kurul **3.2’yi dönem ortalamasının üstünde** vermişti; aynı kanıtı bu ürün dosyasında “proje konusu = metraj yazılımı, bunu zaten işletiyorum” diye açık yazın. 1515866’da 3.2 düşmüştü — konu tecrübesi gizlenmiş veya yalnızca mimarlık CV’si bırakılmış demektir.
 
-**Proje konusu tecrübesi:** [Mimarlık diploması / şantiye-ofis metraj deneyimi — yıllar, işler]. Bu bilgi yazılım NACE’sinin yerine geçmez; metraj kurallarının doğruluğunu taşır.
+**Proje konusu tecrübesi:** (1) çalışan yazılım ürünü ve yazılım şirketi işletmesi; (2) [mimarlık diploması / şantiye-ofis metraj deneyimi — yıllar, işler]. İkincisi birincinin yerine geçmez; metraj kurallarının doğruluğunu taşır.
 
 **Ortak:** Yoksa açık yazın. 3.9’da bilişim personeli planı bu boşluğu kapatır.
 
@@ -258,7 +260,8 @@ Ezber slogan yok. Kurulu düşüren 20 maddeyi jüri aynı formun kuzeniyle tekr
 
 ## 16. Başvuru öncesi kontrol listesi
 
-- [ ] KOSGEB sistemindeki **sayısal kurul puanı** okundu  
+- [ ] KOSGEB sistemindeki **sayısal kurul puanı** 1515866 ve 1584100 için ayrı okundu
+- [ ] Sonraki çağrıda **tek** ürün dosyası; 1584100 kapasite çerçevesi tekrar edilmedi  
 - [ ] Kuruluş tarihi + 3 yıl sonraki çağrıda hâlâ açık  
 - [ ] NACE 62 (veya 61/63/72) işletme beyanında seçili ve proje metniyle aynı  
 - [ ] İleri girişimci eğitimi belgesi  
