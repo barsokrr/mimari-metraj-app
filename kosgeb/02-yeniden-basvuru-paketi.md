@@ -1,8 +1,8 @@
 # Yeniden başvuru paketi — kopyalanacak metinler
 
-Aşağıdaki metinler proje **1515866** kurul geribildirimine göre, mevcut *Duvar Metraj Pro* ürününe bağlanarak yazılmıştır. **1584100** (*kurumsal kapasite*) çerçevesini sonraki çağrıda tekrar etmeyin; o dosyada 3.16–3.23’ün tamamı dönem ortalamasının altına düştü. 1584100’den yalnızca 3.2 kanıtını (yazılım şirketi / ürün geliştirme tecrübesi) bu ürün dosyasına taşıyın.
+Aşağıdaki metinler proje **1515866** kurul geribildirimine göre, mevcut *Duvar Metraj Pro* ürününe bağlanarak yazılmıştır. **Sisteme olduğu gibi yapıştırmayın.** İki ret, dosyanın tamamını Cursor’un doldurmasından geldi; üçüncü denemede köşeli parantez, teklif, Findeks ve video sizin. Ayrıntı: [04-44-60-ve-ucuncu-deneme.md](04-44-60-ve-ucuncu-deneme.md).
 
-Köşeli parantezleri sicil, mali tablo ve çağrı limitleriyle doldurun. Abartı cümleleri bilerek kısa tutulmuştur.
+**1584100** (*kurumsal kapasite*) çerçevesini sonraki çağrıda tekrar etmeyin. Oradan yalnızca 3.2 kanıtını (yazılım şirketi / ürün geliştirme tecrübesi) bu ürün dosyasına taşıyın.
 
 Canlı ürün (başvuru ve videoda kullanın): `https://mimari-metraj-app.streamlit.app`  
 Kurumsal site: `https://filemimarlik.com`  

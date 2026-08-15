@@ -8,7 +8,9 @@
 
 Aynı gün ikinci rapor: proje **1584100** (*Yazılım Şirketi Kurumsal Kapasite ve İş Geliştirme Projesi*). Karşılaştırma ve “hangisini yeniden gönderin” kararı: [03-iki-basvuru-karsilastirma.md](03-iki-basvuru-karsilastirma.md). Bu belge 1515866 ürün dosyasının teşhisidir.
 
-Rapor, kurul üyelerinin *Kurul Değerlendirme Formu* puanlarını **aynı dönem başvurularının ortalamasıyla** karşılaştırır. “Öne çıkan yönler” = dönem ortalamasının üzeri; “İyileştirmeye açık alanlar” = dönem ortalamasının altı. Mutlak 100 üzerinden puan bu PDF’de yer almaz.
+Rapor, kurul üyelerinin *Kurul Değerlendirme Formu* puanlarını **aynı dönem başvurularının ortalamasıyla** karşılaştırır. “Öne çıkan yönler” = dönem ortalamasının üzeri; “İyileştirmeye açık alanlar” = dönem ortalamasının altı.
+
+Sistemdeki kurul puanı: **44,60 / 100**. Jüri eşiği 50; bu ret jüriye gitmeden kesilir. İki dosya da Cursor ile yazılmış olmanın kalıbını taşır — [04-44-60-ve-ucuncu-deneme.md](04-44-60-ve-ucuncu-deneme.md).
 
 ## 1. Süreç: bu rapor ne anlama gelir
 
@@ -25,7 +27,7 @@ Girişimci Destek Programı Uygulama Esasları’na göre:
 
 Bu raporun tarihi (Ağustos 2026), 2026 yılı 2. dönem çağrısının (20 Nisan–8 Mayıs 2026) kurul puanlama penceresine denk gelir. Sonraki çağrı tarihini [kosgeb.gov.tr](https://www.kosgeb.gov.tr) duyurularından izleyin.
 
-**Pratik sonuç:** 25 kriterden **20’si dönem ortalamasının altında**. Bu tablo, jüri kotasına girmek için gereken rekabetçi puanla uyumlu değildir. Asıl iş, itiraz değil; bir sonraki çağrıya **yürütülebilir, ölçülebilir, gideri faaliyete bağlı** bir dosya ile girmektir.
+**Pratik sonuç:** Kurul puanı **44,60**. 25 kriterden çoğu dönem ortalamasının altında. Jüri kapısı 50’de kapanır; fark 5,40 puandır ve icra maddelerindedir. Asıl iş, Cursor’a üçüncü bir şablon yazdırmak değil; bir sonraki çağrıya **sizin sayı, teklif ve videonuzla** tek ürün dosyası girmektir.
 
 ## 2. Kurulun fiilen söylediği şey
 

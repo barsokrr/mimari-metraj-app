@@ -10,6 +10,7 @@ Aynı gün (15 Ağustos 2026) iki ayrı *Kurul Değerlendirme Raporu* geldi. Bun
 | Ortalama üstü | **5** madde | **2** madde |
 | Ortalama altı | **20** madde | **22** madde (4.1 listede yok → dönem ortalamasına denk gelmiş olabilir) |
 | İtiraz | Yok | Yok |
+| Kurul puanı | **44,60** (hangi numaraya ait olduğu sistemde teyit) | Aynı ret bandı; 50 altı jüri yok |
 
 İkisi de aynı dönemde, aynı girişimci. Kurul her dosyayı kendi metnine göre puanlamış; birinin puanı diğerine taşınmaz.
 
@@ -60,4 +61,4 @@ Hâlâ her iki dosyada da kırık olanlar (paketteki asıl iş):
 4. Personel ve finans (3.9, 3.10)  
 5. 3.16–3.23’ü **ürün çıktısına** bağlamak (kapasite dosyasında hepsi düştü; ürün dosyasında bir kısmı zaten üstte — onları rakamla kilitleyin)
 
-Ayrıntılı teşhis ve kopyalanacak metin: [01-kurul-raporu-analizi.md](01-kurul-raporu-analizi.md), [02-yeniden-basvuru-paketi.md](02-yeniden-basvuru-paketi.md).
+Ayrıntılı teşhis: [01-kurul-raporu-analizi.md](01-kurul-raporu-analizi.md). Taslak metin: [02-yeniden-basvuru-paketi.md](02-yeniden-basvuru-paketi.md). 44,60 ve üçüncü deneme: [04-44-60-ve-ucuncu-deneme.md](04-44-60-ve-ucuncu-deneme.md).
